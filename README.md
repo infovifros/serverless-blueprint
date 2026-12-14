@@ -116,6 +116,7 @@ serverless-blueprint/
 |---------|-------------|
 | `npm start` | Start serverless-offline on port 4000 (local stage) |
 | `npm test` | Run the unit tests with a coverage gate |
+| `npm run verify:lambda` | Load every handler in the real Lambda Node.js image, without deploying (needs Docker) |
 | `npm run start:dev` | Start with dev environment variables |
 | `npm run lint` | ESLint across all source files |
 | `npm run lint:fix` | Auto-fix lint issues |
@@ -145,6 +146,15 @@ serverless-blueprint/
 7. Add unit tests in `test/` and run `npm run lint && npm test`
 
 Or just use `/project:new-endpoint` in Claude Code — it does all of this automatically.
+
+---
+
+## Upgrading an existing service
+
+Already have a service and want it on Node.js 26, osls and the current core library?
+[`docs/adopting-in-an-existing-service.md`](docs/adopting-in-an-existing-service.md) is a step-by-step
+procedure written so an AI agent can follow it without further research: what to change, why, and how
+to check each step, ending with a verification on the real Lambda runtime.
 
 ---
 
