@@ -27,31 +27,34 @@ real service, replace the in-memory store with your database of choice.
 
 ```
 serverless-blueprint/
-├── common/
-│   ├── enums/            # Shared string enums (error messages, etc.)
-│   ├── interfaces/       # Base request / response interfaces
-│   └── store/            # In-memory store singleton (replace with real DB)
+├── src/
+│   ├── api/                  # HTTP Lambdas (API Gateway connected), grouped by domain
+│   │   ├── items/            # CRUD for the Item resource
+│   │   │   └── <action>/
+│   │   │       ├── handler.ts             # Lambda entry point — thin, no logic
+│   │   │       ├── <action>.ts            # Business logic function
+│   │   │       └── spec/
+│   │   │           ├── request.interface.ts   # Request type extending Request
+│   │   │           └── schemaValidator.json   # AJV schema (auto-generated, POST/PUT/PATCH)
+│   │   └── docs/             # Swagger UI + JSON spec handlers
+│   ├── events/               # Non-HTTP Lambda handlers (scheduled, SQS, EventBridge)
+│   │   └── system/warm-up/   # Keeps HTTP functions warm on a schedule
+│   └── shared/
+│       ├── enums/            # Shared string enums (error messages, etc.)
+│       ├── interfaces/       # Base request / response interfaces
+│       └── store/            # In-memory store singleton (replace with real DB)
+├── test/                     # Unit tests (Node's built-in test runner)
 ├── config/
-│   ├── env/              # Stage-specific environment variables (local.yml, dev.yml)
-│   └── functions/        # Serverless function definitions, one file per domain
-├── event-handlers/       # Non-HTTP Lambda handlers (scheduled, SQS, EventBridge)
-│   └── warm-lambdas/     # Keeps HTTP functions warm on a schedule
-├── handlers/             # HTTP API Lambda handlers, grouped by domain
-│   ├── items/            # CRUD for the Item resource
-│   │   └── <action>/
-│   │       ├── handler.ts              # Lambda entry point — thin, no logic
-│   │       ├── <action>.ts            # Business logic function
-│   │       ├── interfaces/
-│   │       │   └── <action>.interface.ts   # Request type extending Request
-│   │       └── schema/
-│   │           └── schemaValidator.json    # AJV schema (auto-generated)
-│   └── swagger/          # Swagger UI + JSON spec handlers
-├── postman/              # Postman collection + environment — import to test
+│   ├── env/                  # Stage-specific environment variables (local.yml, dev.yml)
+│   └── functions/            # Serverless function definitions, one file per domain
+├── docs/
+│   ├── openapi/swagger-v1.json   # Generated OpenAPI spec — commit this file
+│   └── postman/              # Postman collection + environment — import to test
+├── patches/                  # patch-package patches, applied on postinstall
 ├── scripts/
 │   ├── schema-generator.sh   # Generates JSON schemas from TS interfaces
-│   └── generate-swagger.js   # Generates swagger-v1.json from function configs
-├── swagger-v1.json       # Generated OpenAPI spec — commit this file
-└── serverless.yml        # Main Serverless Framework config
+│   └── generate-swagger.js   # Generates docs/openapi/swagger-v1.json from function configs
+└── serverless.yml            # Main Serverless Framework config
 ```
 
 ---
@@ -64,8 +67,8 @@ Every HTTP endpoint follows this exact three-file structure:
 ```typescript
 import {APIHandler, HandlerResponse} from '@vifros/aws-serverless-core';
 import {StatusCodes} from 'http-status-codes';
-import {MyRequest} from './interfaces/my-action.interface';
-import mySchema from './schema/schemaValidator.json'; // only if body validation needed
+import {MyRequest} from './spec/request.interface';
+import mySchema from './spec/schemaValidator.json'; // only if body validation needed
 import myAction from './my-action';
 
 async function initHandler(request: MyRequest): Promise<HandlerResponse> {
@@ -82,7 +85,7 @@ export const handler = new APIHandler(initHandler, {
 ```typescript
 import {HandlerError, Logger} from '@vifros/aws-serverless-core';
 import {StatusCodes} from 'http-status-codes';
-import {MyRequest} from './interfaces/my-action.interface';
+import {MyRequest} from './spec/request.interface';
 
 const logger = new Logger();
 
@@ -95,9 +98,9 @@ async function myAction(request: MyRequest): Promise<ResponseType> {
 export default myAction;
 ```
 
-### 3. `interfaces/my-action.interface.ts` — Request shape
+### 3. `spec/request.interface.ts` — Request shape
 ```typescript
-import {Request} from '../../../../common/interfaces/request.interface';
+import {Request} from '../../../../shared/interfaces/request.interface';
 
 export interface MyActionRequest extends Request {
   /**
@@ -212,7 +215,7 @@ Or follow the manual steps in `.claude/commands/new-endpoint.md`.
 | `npm test` | Unit tests (Node's built-in runner) with a coverage gate |
 | `npm run lint:fix` | Auto-fix linting issues |
 | `npm run schema` | Regenerate JSON schemas from TS interfaces |
-| `npm run swagger` | Regenerate swagger-v1.json |
+| `npm run swagger` | Regenerate `docs/openapi/swagger-v1.json` |
 
 ---
 
@@ -256,7 +259,7 @@ approach for real secrets — never commit actual secret values.
 
 ## Postman
 
-Import both files from the `postman/` folder:
+Import both files from the `docs/postman/` folder:
 1. `serverless-blueprint.collection.json` — the request collection
 2. `serverless-blueprint.environment.json` — the environment (sets `baseUrl = http://localhost:4000`)
 
