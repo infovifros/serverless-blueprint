@@ -46,10 +46,10 @@ The store is seeded with 3 demo items on startup.
 
 ## Test with Postman
 
-Import both files from the `postman/` folder:
+Import both files from the `docs/postman/` folder:
 
-1. `postman/serverless-blueprint.collection.json` — 7 ready-to-use requests
-2. `postman/serverless-blueprint.environment.json` — sets `baseUrl = http://localhost:4000`
+1. `docs/postman/serverless-blueprint.collection.json` — 7 ready-to-use requests
+2. `docs/postman/serverless-blueprint.environment.json` — sets `baseUrl = http://localhost:4000`
 
 Run requests in order: **List → Create → Get → Update → Delete**.
 The Create request auto-stores the returned `id` in the `itemId` environment variable.
@@ -76,23 +76,34 @@ Claude will create all required files and update all configuration automatically
 
 ```
 serverless-blueprint/
-├── common/
-│   ├── enums/            Shared error message enums
-│   ├── interfaces/       Base request / response interfaces
-│   └── store/            In-memory store singleton (replace with real DB)
+├── src/
+│   ├── api/                  HTTP Lambdas (API Gateway connected), grouped by domain
+│   │   ├── items/            CRUD for the Item resource
+│   │   │   └── <action>/
+│   │   │       ├── handler.ts             Lambda entry point — thin, no logic
+│   │   │       ├── <action>.ts            Business logic function
+│   │   │       └── spec/
+│   │   │           ├── request.interface.ts   Request type extending Request
+│   │   │           └── schemaValidator.json   AJV schema (auto-generated, POST/PUT/PATCH)
+│   │   └── docs/             Swagger UI + JSON spec handlers
+│   ├── events/               Non-HTTP Lambda handlers (scheduled, SQS, EventBridge)
+│   │   └── system/warm-up/   Keeps HTTP functions warm on a schedule
+│   └── shared/
+│       ├── enums/            Shared string enums (error messages, etc.)
+│       ├── interfaces/       Base request / response interfaces
+│       └── store/            In-memory store singleton (replace with real DB)
+├── test/                     Unit tests (Node's built-in test runner)
 ├── config/
-│   ├── env/              Stage env vars: local.yml, dev.yml
-│   └── functions/        Serverless function definitions per domain
-├── event-handlers/
-│   └── warm-lambdas/     Keeps functions warm on a schedule
-├── handlers/
-│   ├── items/            CRUD handlers (list, get, create, update, delete)
-│   └── swagger/          Swagger UI + JSON spec handlers
-├── postman/              Collection + environment — import to test
+│   ├── env/                  Stage-specific environment variables (local.yml, dev.yml)
+│   └── functions/            Serverless function definitions, one file per domain
+├── docs/
+│   ├── openapi/swagger-v1.json   Generated OpenAPI spec — commit this file
+│   └── postman/              Postman collection + environment — import to test
+├── patches/                  patch-package patches, applied on postinstall
 ├── scripts/
 │   ├── schema-generator.sh   Generates JSON schemas from TS interfaces
-│   └── generate-swagger.js   Generates swagger-v1.json
-└── swagger-v1.json       Generated OpenAPI spec — commit this file
+│   └── generate-swagger.js   Generates docs/openapi/swagger-v1.json from function configs
+└── serverless.yml            Main Serverless Framework config
 ```
 
 ---
@@ -107,27 +118,29 @@ serverless-blueprint/
 | `npm run lint` | ESLint across all source files |
 | `npm run lint:fix` | Auto-fix lint issues |
 | `npm run schema` | Regenerate JSON schemas from TypeScript interfaces |
-| `npm run swagger` | Regenerate `swagger-v1.json` from function configs |
+| `npm run swagger` | Regenerate `docs/openapi/swagger-v1.json` from function configs |
 
 ---
 
 ## Adding a new endpoint (manually)
 
-1. Create `handlers/<domain>/<action-name>/` with:
+1. Create `src/api/<domain>/<action-name>/` with:
    - `handler.ts` — Lambda entry point (thin, no business logic)
    - `<action-name>.ts` — Business logic function
-   - `interfaces/<action-name>.interface.ts` — Request type
-   - `schema/schemaValidator.json` — AJV schema (POST/PUT/PATCH only)
+   - `spec/request.interface.ts` — Request type
+   - `spec/schemaValidator.json` — AJV schema, generated (POST/PUT/PATCH only)
 
 2. Add the function to `config/functions/<domain>.yml`
 
 3. If new domain: add `${file(config/functions/<domain>.yml)}` to `serverless.yml`
 
-4. Update `scripts/schema-generator.sh` (POST/PUT/PATCH only)
+4. Update `scripts/schema-generator.sh` and `SCHEMA_MAP` in `scripts/generate-swagger.js` (POST/PUT/PATCH only)
 
-5. Add the function name to `FUNCTIONS_TO_WARM` in `event-handlers/warm-lambdas/handler.ts`
+5. Add the function name to `FUNCTIONS_TO_WARM` in `src/events/system/warm-up/handler.ts`
 
-6. Run `npm run swagger` to regenerate the OpenAPI spec
+6. Run `npm run schema && npm run swagger` to regenerate the schemas and the OpenAPI spec
+
+7. Add unit tests in `test/` and run `npm run lint && npm test`
 
 Or just use `/project:new-endpoint` in Claude Code — it does all of this automatically.
 
@@ -149,7 +162,7 @@ Update `config/env/dev.yml` with your actual AWS resource ARNs before deploying.
 
 ## Schema generation note
 
-JSON schema files in `schema/schemaValidator.json` are committed to source control.
+JSON schema files in `src/api/<domain>/<action>/spec/schemaValidator.json` are committed to source control.
 They can be regenerated from TypeScript interfaces by running `npm run schema`.
 The `postinstall` script attempts regeneration automatically but skips gracefully
 if the generator encounters compatibility issues — the committed files are always used as fallback.
