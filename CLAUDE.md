@@ -208,10 +208,28 @@ Or follow the manual steps in `.claude/commands/new-endpoint.md`.
 | Command | What it does |
 |---------|-------------|
 | `npm start` | Starts serverless-offline on port 4000 |
-| `npm run lint` | ESLint across handlers + common |
+| `npm run lint` | ESLint across `src/` and `test/` |
+| `npm test` | Unit tests (Node's built-in runner) with a coverage gate |
 | `npm run lint:fix` | Auto-fix linting issues |
 | `npm run schema` | Regenerate JSON schemas from TS interfaces |
 | `npm run swagger` | Regenerate swagger-v1.json |
+
+---
+
+## Unit tests
+
+Tests live in `test/` and run with Node's built-in test runner — no extra dependencies.
+`npm test` compiles `src/` + `test/` into `.test-build/` and fails under 90% lines / 90% functions /
+80% branches. CI runs it on every pull request.
+
+Every new endpoint ships with tests in the same pull request:
+- **Business logic** (`<action>.ts`): call the function directly — happy path, every error it throws.
+- **Handler** (`handler.ts`): invoke it with `buildApiEvent()` from `test/helpers.ts`, which sends the
+  headers a real client sends, and assert status code and body — including one case per validation rule.
+
+`test/docs-and-system.test.ts` also checks the project wiring: every function in `config/functions/`
+points to a real handler, every HTTP route is in the Swagger spec, the committed schemas match their
+interfaces, and the warm-up list matches `items.yml`.
 
 ---
 

@@ -6,7 +6,7 @@ on:
 
 jobs:
   lint:
-    name: ESLint
+    name: Lint, tests & config
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,3 +22,11 @@ jobs:
 
       - name: Run ESLint
         run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Validate serverless config
+        run: |
+          npx serverless print --stage dev > /dev/null
+          npx serverless print --stage local > /dev/null

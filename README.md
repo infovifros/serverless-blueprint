@@ -102,6 +102,7 @@ serverless-blueprint/
 | Command | Description |
 |---------|-------------|
 | `npm start` | Start serverless-offline on port 4000 (local stage) |
+| `npm test` | Run the unit tests with a coverage gate |
 | `npm run start:dev` | Start with dev environment variables |
 | `npm run lint` | ESLint across all source files |
 | `npm run lint:fix` | Auto-fix lint issues |
