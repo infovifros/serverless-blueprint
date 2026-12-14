@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-lambda": "^3.750.0",
-    "@vifros/aws-serverless-core": "^1.1.1",
+    "@vifros/aws-serverless-core": "^1.1.2",
     "http-status-codes": "^2.3.0"
   },
   "devDependencies": {
@@ -40,10 +40,7 @@
   "overrides": {
     "tar": "^7.5.7",
     "rimraf": "^5.0.10",
-    "minimatch": ">=9.0.7",
-    "@vifros/aws-serverless-core": {
-      "uuid": "^11.1.1"
-    }
+    "minimatch": ">=9.0.7"
   },
   "contributors": [
     {
