@@ -29,7 +29,7 @@
     "eslint-plugin-prettier": "^5.1.3",
     "patch-package": "^8.0.1",
     "prettier": "^3.2.4",
-    "serverless": "3.40.0",
+    "serverless": "npm:osls@^3.82.1",
     "serverless-offline": "13.10.2",
     "serverless-plugin-typescript": "^2.1.5",
     "tslib": "^2.6.2",
