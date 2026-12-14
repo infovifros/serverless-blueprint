@@ -9,7 +9,7 @@ matches project conventions exactly.
 ## Stack
 
 - **Runtime**: Node.js 26 (Lambda `nodejs26.x`), TypeScript 5, strict mode
-- **Framework**: Serverless Framework v3 + `serverless-offline`
+- **Framework**: osls 3.x (maintained MIT fork of Serverless Framework v3, installed as `serverless`) + `serverless-offline`
 - **Handler base**: `@vifros/aws-serverless-core` — `APIHandler`, `HandlerResponse`, `HandlerError`, `Logger`
 - **Validation**: AJV via JSON Schema (auto-generated from TypeScript interfaces by `typescript-json-schema`)
 - **Docs**: OpenAPI 3.0 (auto-generated from function YAML configs)

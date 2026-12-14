@@ -11,6 +11,8 @@ Ships with a fully-functional in-memory CRUD API (entity: **Item**) that demonst
 - **Node.js 26** (`.nvmrc` / `.node-version` — run `nvm use`). The service deploys on the Lambda `nodejs26.x` runtime.
 - npm 9.1.2 or newer.
 
+The `serverless` command comes from [osls](https://github.com/oss-serverless/osls), the maintained MIT fork of Serverless Framework v3. It is installed locally by `npm install`; always run it as `npx serverless` or through the npm scripts, not from a global install.
+
 ## Quick start
 
 ```bash
