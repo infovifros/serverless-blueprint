@@ -195,8 +195,8 @@ Or follow the manual steps in `.claude/commands/new-endpoint.md`.
 - **No ESM-only dependencies loaded with `require()`.** The code compiles to CommonJS and the Lambda
   runtime rejects `require()` of an ES module (`ERR_REQUIRE_ESM`), even though plain Node 26 and
   `serverless-offline` accept it. That is why IDs come from `randomUUID()` (`node:crypto`) instead of
-  `uuid` ≥ 12, and why `package.json` `overrides` pins the `uuid` used by `@vifros/aws-serverless-core`
-  to 11.x (remove that override once the core library no longer depends on `uuid`).
+  `uuid` ≥ 12, and why `@vifros/aws-serverless-core` must stay at 1.1.2 or newer (older versions
+  depend on `uuid` 13). Before adding a dependency, check that it still ships CommonJS.
 - **`patches/serverless-offline+13.10.2.patch`** adds `nodejs26.x` to serverless-offline's runtime list
   (13.x is the last line that works with Serverless v3). `patch-package` applies it on `postinstall`;
   the version is pinned exactly because the patch file is tied to it.
