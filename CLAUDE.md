@@ -48,6 +48,7 @@ serverless-blueprint/
 │   ├── env/                  # Stage-specific environment variables (local.yml, dev.yml)
 │   └── functions/            # Serverless function definitions, one file per domain
 ├── docs/
+│   ├── adopting-in-an-existing-service.md   # Step-by-step upgrade guide for existing services
 │   ├── openapi/swagger-v1.json   # Generated OpenAPI spec — commit this file
 │   └── postman/              # Postman collection + environment — import to test
 ├── patches/                  # patch-package patches, applied on postinstall
@@ -204,8 +205,11 @@ Or follow the manual steps in `.claude/commands/new-endpoint.md`.
   `serverless.yml`, the plugins and every `serverless` / `sls` command work unchanged. Do not replace it
   with upstream `serverless` 3.x: that line is unmaintained and does not know `nodejs26.x`. Upstream v4
   is a different, non-open-source product and needs its own migration.
-- To check a change on the real runtime without deploying: `npx serverless package --stage dev`, unzip
-  `.serverless/serverless-blueprint.zip` and run it in `public.ecr.aws/lambda/nodejs:26`.
+- **Check on the real runtime without deploying: `npm run verify:lambda`** (needs Docker). It packages
+  the service and loads every handler in `public.ecr.aws/lambda/nodejs:26` with Lambda's module rules.
+  `serverless offline` is more permissive than Lambda, so run this before any deploy.
+- To bring an **existing** service up to this blueprint, follow
+  `docs/adopting-in-an-existing-service.md` step by step.
 
 ---
 
@@ -216,6 +220,7 @@ Or follow the manual steps in `.claude/commands/new-endpoint.md`.
 | `npm start` | Starts serverless-offline on port 4000 |
 | `npm run lint` | ESLint across `src/` and `test/` |
 | `npm test` | Unit tests (Node's built-in runner) with a coverage gate |
+| `npm run verify:lambda` | Package and load every handler in the real Lambda Node.js image (Docker) |
 | `npm run lint:fix` | Auto-fix linting issues |
 | `npm run schema` | Regenerate JSON schemas from TS interfaces |
 | `npm run swagger` | Regenerate `docs/openapi/swagger-v1.json` |

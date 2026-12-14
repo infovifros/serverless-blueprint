@@ -127,4 +127,4 @@ In `test/`, add tests for the new endpoint (see `test/items.logic.test.ts` and `
 
 ### 11. Verify
 
-Run `npm run lint && npm test`. Then run `npm start` and confirm the new route appears in `http://localhost:4000/v1/swagger`.
+Run `npm run lint && npm test && npm run verify:lambda`. Then run `npm start` and confirm the new route appears in `http://localhost:4000/v1/swagger`.

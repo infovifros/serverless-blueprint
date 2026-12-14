@@ -12,7 +12,8 @@
     "schema": "bash scripts/schema-generator.sh",
     "swagger": "node scripts/generate-swagger.js",
     "postinstall": "patch-package && bash scripts/schema-generator.sh && node scripts/generate-swagger.js",
-    "test": "rm -rf .test-build && tsc --project tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-exclude='.test-build/test/**' --test-coverage-exclude='test/**' --test-coverage-lines=90 --test-coverage-functions=90 --test-coverage-branches=80 '.test-build/test/**/*.test.js'"
+    "test": "rm -rf .test-build && tsc --project tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-exclude='.test-build/test/**' --test-coverage-exclude='test/**' --test-coverage-lines=90 --test-coverage-functions=90 --test-coverage-branches=80 '.test-build/test/**/*.test.js'",
+    "verify:lambda": "bash scripts/verify-lambda-runtime.sh"
   },
   "dependencies": {
     "@aws-sdk/client-lambda": "^3.750.0",
