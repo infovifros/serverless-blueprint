@@ -1,0 +1,22 @@
+diff --git a/node_modules/serverless-offline/src/config/supportedRuntimes.js b/node_modules/serverless-offline/src/config/supportedRuntimes.js
+index ab70410..1ca191c 100644
+--- a/node_modules/serverless-offline/src/config/supportedRuntimes.js
++++ b/node_modules/serverless-offline/src/config/supportedRuntimes.js
+@@ -17,6 +17,7 @@ export const supportedRuntimesArchitecture = {
+   "nodejs20.x": [ARM64, X86_64],
+   "nodejs22.x": [ARM64, X86_64],
+   "nodejs24.x": [ARM64, X86_64],
++  "nodejs26.x": [ARM64, X86_64],
+   "python3.7": [X86_64],
+   "python3.8": [ARM64, X86_64],
+   "python3.9": [ARM64, X86_64],
+@@ -52,6 +53,9 @@ export const supportedNodejs = new Set([
+   "nodejs20.x",
+   "nodejs22.x",
+   "nodejs24.x",
++  // Patched (patches/serverless-offline+*.patch): 13.x is the last line that runs on Serverless v3 and
++  // it stops at nodejs24.x, so without this every local invocation throws "Unsupported runtime".
++  "nodejs26.x",
+ ])
+ 
+ // PROVIDED

@@ -118,6 +118,13 @@ npm run schema && npm run swagger
 
 In `docs/postman/serverless-blueprint.collection.json`, add a new request entry for the endpoint.
 
-### 10. Verify
+### 10. Add unit tests
 
-Run `npm start` and confirm the new route appears in `http://localhost:4000/v1/swagger`.
+In `test/`, add tests for the new endpoint (see `test/items.logic.test.ts` and `test/items.handlers.test.ts`):
+- the business-logic function: happy path and every error it throws;
+- the handler, invoked with `buildApiEvent()` from `test/helpers.ts`: status code and body, plus one
+  case per validation rule when the endpoint has a schema.
+
+### 11. Verify
+
+Run `npm run lint && npm test`. Then run `npm start` and confirm the new route appears in `http://localhost:4000/v1/swagger`.

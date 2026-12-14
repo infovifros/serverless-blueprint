@@ -1,4 +1,4 @@
-import {v4 as uuidv4} from 'uuid';
+import {randomUUID} from 'node:crypto';
 
 // ─── Item model ───────────────────────────────────────────────────────────────
 
@@ -61,7 +61,7 @@ class InMemoryStore {
 
   /** Creates a new item, assigns a UUID and timestamps, and returns the full record. */
   create(payload: CreateItemPayload): Item {
-    const newItemId = uuidv4();
+    const newItemId = randomUUID();
     const currentTimestamp = new Date().toISOString();
 
     const newItem: Item = {

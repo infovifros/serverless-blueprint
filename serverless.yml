@@ -8,6 +8,10 @@ custom:
     lambdaPort: 4001
     noTimeout: true
     noPrependStageInUrl: true
+    # Run every function in the same Node process (instead of one worker thread each) so the
+    # in-memory demo store is shared between endpoints: an item created with POST can be read with GET.
+    # Remove it once the store is replaced by a real database.
+    useInProcess: true
 
   environments:
     local: ${file(./config/env/local.yml)}
@@ -16,7 +20,7 @@ custom:
 # ─── Provider ──────────────────────────────────────────────────────────────────
 provider:
   name: aws
-  runtime: nodejs22.x
+  runtime: nodejs26.x
   region: us-east-1
   stage: ${opt:stage, 'local'}
   timeout: 29
@@ -65,6 +69,9 @@ package:
     - "!.git/**"
     - "!docs/postman/**"
     - "!scripts/**"
+    - "!test/**"
+    - "!.test-build/**"
+    - "!patches/**"
 
 # ─── Plugins ───────────────────────────────────────────────────────────────────
 plugins:

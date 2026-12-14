@@ -26,15 +26,16 @@ want to document the event payload shape.
 
 **EventBridge schedule pattern:**
 ```typescript
-import {ScheduledEvent, Context, Callback} from 'aws-lambda';
+import {ScheduledEvent, Context} from 'aws-lambda';
 import {Logger} from '@vifros/aws-serverless-core';
 
 const logger = new Logger();
 
-export async function handler(_event: ScheduledEvent, _context: Context, callback: Callback): Promise<void> {
+// No `callback` parameter: Lambda nodejs24.x+ rejects handlers that declare one.
+export async function handler(_event: ScheduledEvent, _context: Context): Promise<string> {
   logger.info('[{eventName}] Handler triggered');
   // ... logic
-  callback(null, 'done');
+  return 'done';
 }
 ```
 

@@ -6,17 +6,25 @@ Ships with a fully-functional in-memory CRUD API (entity: **Item**) that demonst
 
 ---
 
+## Requirements
+
+- **Node.js 26** (`.nvmrc` / `.node-version` — run `nvm use`). The service deploys on the Lambda `nodejs26.x` runtime.
+- npm 9.1.2 or newer.
+
 ## Quick start
 
 ```bash
 git clone <your-repo-url>
 cd serverless-blueprint
+nvm use          # Node 26
 npm install
 npm start
 # → API running at http://localhost:4000
 ```
 
 Open Swagger UI: [http://localhost:4000/v1/swagger](http://localhost:4000/v1/swagger)
+
+Port 4000 already taken? Pick others for this run: `npm start -- --httpPort 4710 --lambdaPort 4711`.
 
 ---
 
@@ -94,6 +102,7 @@ serverless-blueprint/
 | Command | Description |
 |---------|-------------|
 | `npm start` | Start serverless-offline on port 4000 (local stage) |
+| `npm test` | Run the unit tests with a coverage gate |
 | `npm run start:dev` | Start with dev environment variables |
 | `npm run lint` | ESLint across all source files |
 | `npm run lint:fix` | Auto-fix lint issues |
