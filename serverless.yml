@@ -1,5 +1,5 @@
 service: serverless-blueprint
-frameworkVersion: ">=3.1.0 <4.0.0"
+frameworkVersion: ">=4.0.0 <5.0.0"
 
 # ─── Custom ────────────────────────────────────────────────────────────────────
 custom:
@@ -71,7 +71,6 @@ package:
     - "!scripts/**"
     - "!test/**"
     - "!.test-build/**"
-    - "!patches/**"
 
 # ─── Plugins ───────────────────────────────────────────────────────────────────
 plugins:

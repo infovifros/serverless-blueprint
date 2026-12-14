@@ -1,7 +1,7 @@
 # Bringing an existing service up to the blueprint
 
 A step-by-step procedure for an AI agent (or a person) to apply what this blueprint does to a service
-that already exists: Node.js 26 on Lambda, the maintained Serverless fork, the current core library,
+that already exists: Node.js 26 on Lambda, the maintained Serverless fork (osls 4), the current core library,
 unit tests and a check on the real Lambda runtime.
 
 **How to use it.** Open the target service and give the agent this file:
@@ -29,9 +29,9 @@ Run these in the target service and keep the answers; later steps refer to them.
 ```bash
 node -v; cat .node-version .nvmrc 2>/dev/null                     # local toolchain
 grep -n "runtime:" serverless.yml                                 # Lambda runtime
-grep -nE '"(serverless|osls|serverless-offline|serverless-plugin-typescript|patch-package)"' package.json
+grep -nE '"(serverless[a-z0-9-]*|osls|patch-package)"' package.json   # framework and every plugin (steps 6, 7)
 grep -n '"@vifros/aws-serverless-core"' package.json              # core library version (step 5)
-grep -n "frameworkVersion" serverless.yml
+grep -rn "frameworkVersion\|include:\|exclude:" --include=serverless.yml . --exclude-dir=node_modules   # step 6
 grep -rnE "callback" --include=*.ts . --exclude-dir=node_modules | grep -vE "callbackWaitsForEmptyEventLoop"   # step 3
 grep -rnE "from 'uuid'|require\('uuid'\)|from 'aws-sdk'|require\('aws-sdk'\)" --include=*.ts . --exclude-dir=node_modules  # step 4
 ls patches 2>/dev/null; grep -n '"postinstall"' package.json      # existing patches
@@ -176,82 +176,75 @@ Some services carry their own copy of the base classes (`core/libs/base-handle.c
    when one repeats (see the implementation in `infovifros/aws-serverless-core`, `src/libs/logger.class.ts`).
 3. No handler class may accept or forward a `callback`.
 
-## 6. Serverless Framework → osls
+## 6. Serverless Framework → osls 4
 
 Upstream `serverless` 3.x is unmaintained and does not know `nodejs26.x`; upstream 4.x is a different,
-non-open-source product. [osls](https://github.com/oss-serverless/osls) is the maintained MIT fork of
-v3. Install it **under the name `serverless`**, so `serverless.yml`, the plugins and every command keep
-working unchanged:
+non-open-source product. [osls](https://github.com/oss-serverless/osls) is the maintained MIT fork.
+Install it **under the name `serverless`**, so `serverless.yml`, the plugins and every command keep
+working:
 
 ```bash
-npm install -D "serverless@npm:osls@^3.82.1"
+npm install -D "serverless@npm:osls@^4.11.0"
 ```
 
-`package.json` ends up with `"serverless": "npm:osls@^3.82.1"`.
+`package.json` ends up with `"serverless": "npm:osls@^4.11.0"`. osls 4 is the continuation of osls 3 /
+Serverless Framework v3 — it is **not** upstream Serverless v4. Its full list of changes is
+`docs/guides/upgrading-to-v4.md` in the osls repository; the ones that matter in practice:
 
-- Keep `frameworkVersion` in `serverless.yml` within v3, e.g. `">=3.1.0 <4.0.0"`.
-- Always run it as `npx serverless …` or through npm scripts. A globally installed `serverless` may be
-  upstream v4, which rejects `frameworkVersion <4`.
-- Plugins that declare `serverless` as a peer dependency (`serverless-offline`,
-  `serverless-plugin-typescript`, `serverless-plugin-split-stacks`, …) are satisfied by the alias.
+| What | Do this |
+|---|---|
+| `frameworkVersion` pinned to v3 | Every command fails with `FRAMEWORK_VERSION_MISMATCH`. Set `frameworkVersion: ">=4.0.0 <5.0.0"` in **every** `serverless.yml` of the repository (look for nested services too). |
+| Invalid configuration is now an error | `configValidationMode` defaults to `error`. Run `npx serverless print --stage <stage>` and fix each property it names. Do not lower the mode. |
+| `package.include` / `package.exclude` | Removed. Move the entries into `package.patterns`: an `include` entry as is, an `exclude` entry prefixed with `!`. Put former `include` entries first. |
+| Plugins that call `provider.request()` / `provider.sdk` | Those AWS SDK v2 surfaces are gone (`AWS_SDK_V2_SURFACE_REMOVED`). Find them: `grep -rn "provider.request\|provider.sdk" node_modules/<plugin>`. Upgrade the plugin (`serverless-plugin-split-stacks` ≥ 1.15.0 is fixed). |
+| A plugin declares `serverless@2 \|\| 3` as peer | npm warns but the plugin may well work (`serverless-plugin-typescript` does). Tell npm with an override: `"overrides": {"<plugin>": {"serverless": "$serverless"}}`. |
+| A plugin depends on `serverless-offline@13` | It drags a second `serverless-offline` and upstream `serverless` 3 back into `node_modules` (`serverless-s3-local` 0.8.5 does). Override it: `"overrides": {"<plugin>": {"serverless-offline": "$serverless-offline"}}`, then `npm uninstall <plugin> && npm install -D <plugin>` so the lockfile re-resolves. |
+| AWS credentials | Resolved the AWS CLI way: `~/.aws/config` is always read, SSO profiles work, `mfa_serial` and `role_arn` are honoured. A profile with static keys **and** a `role_arn` section now assumes the role. CI with environment credentials is unaffected. |
+| Node.js | osls 4 needs Node ≥ 20.19. A deploy step that runs inside `serverless/github-action` (Node 18) cannot run it — see step 8. |
+
+- Always run it as `npx serverless …` or through npm scripts. A globally installed `serverless` is a
+  different program.
 - Do **not** switch the package manager to pnpm for this: with pnpm's default layout the framework
   packages dev dependencies into the zip and leaves transitive ones out.
+- Installing osls can move production dependencies it shares with the service (AWS SDK v3 packages,
+  `luxon`, …) to newer in-range versions. Compare the lockfile before and after for non-dev entries; if a
+  direct dependency moved and you do not want that in this change, reinstall it at its previous version
+  (`npm install <name>@<old version>`) and restore its range in `package.json`.
 
-**Check:** `npx serverless --version` prints `osls version: 3.x`; `npx serverless print --stage <stage>`
-succeeds for every stage and no longer prints `Invalid configuration … provider.runtime`.
+**Check:** `npx serverless --version` prints `osls version: 4.x`; `npm ls serverless serverless-offline`
+shows exactly one of each and no `invalid`; `npx serverless print --stage <stage>` succeeds for every
+stage with no warnings.
 
-## 7. `serverless-offline` for `nodejs26.x`
+**Check that the deployed output did not change.** Before this step, on the old framework, run
+`npx serverless package --stage <stage>` and keep a copy of `.serverless/`. Run it again after. Compare
+every `.serverless/*.json` (ignore the timestamp in artifact paths and `serverless-state.json`) and the
+file list of the zip. Templates should be identical; explain any difference in the pull request. If
+packaging needs AWS credentials, use read-only ones — packaging does not deploy.
 
-`serverless-offline` 13.x is the last line that works with the v3 framework, and its runtime list
-stops at `nodejs24.x`. Without a patch every local invocation throws `Unsupported runtime`.
+## 7. `serverless-offline` 14
 
 ```bash
-npm install -D serverless-offline@13.10.2 patch-package@^8.0.1
-mkdir -p patches
+npm install -D serverless-offline@^14.8.5
 ```
 
-Copy `patches/serverless-offline+13.10.2.patch` from the blueprint, or create it with this content:
+14.x is the line for osls 4 and knows `nodejs26.x`. If the service carries
+`patches/serverless-offline+13.*.patch` from an earlier version of this guide, delete it; if that was
+the only patch, remove `patch-package` from `devDependencies` and from `postinstall` too.
 
-```diff
-diff --git a/node_modules/serverless-offline/src/config/supportedRuntimes.js b/node_modules/serverless-offline/src/config/supportedRuntimes.js
-index ab70410..1ca191c 100644
---- a/node_modules/serverless-offline/src/config/supportedRuntimes.js
-+++ b/node_modules/serverless-offline/src/config/supportedRuntimes.js
-@@ -17,6 +17,7 @@ export const supportedRuntimesArchitecture = {
-   "nodejs20.x": [ARM64, X86_64],
-   "nodejs22.x": [ARM64, X86_64],
-   "nodejs24.x": [ARM64, X86_64],
-+  "nodejs26.x": [ARM64, X86_64],
-   "python3.7": [X86_64],
-   "python3.8": [ARM64, X86_64],
-   "python3.9": [ARM64, X86_64],
-@@ -52,6 +53,9 @@ export const supportedNodejs = new Set([
-   "nodejs20.x",
-   "nodejs22.x",
-   "nodejs24.x",
-+  // Patched (patches/serverless-offline+*.patch): 13.x is the last line that runs on Serverless v3 and
-+  // it stops at nodejs24.x, so without this every local invocation throws "Unsupported runtime".
-+  "nodejs26.x",
- ])
- 
- // PROVIDED
-```
-
-- Pin `"serverless-offline": "13.10.2"` exactly — the patch file name is tied to the version.
-- Put `patch-package` **first** in `postinstall`: `"postinstall": "patch-package && <whatever was there>"`.
-- If the service already has other patches, keep them; `patch-package` applies every file in `patches/`.
+- Companion plugins: `serverless-offline-sqs` ≥ 9 (earlier versions pull in AWS SDK v2).
 - `useInProcess: true` under `custom.serverless-offline` is only for services that keep state in memory
   between functions (the blueprint's demo store). A service with a real database does not need it.
 
-**Check:** `npm ci` prints `serverless-offline@13.10.2 ✔`, and the service starts locally. If the usual
-port is taken: `npx serverless offline start --stage local --httpPort 4710 --lambdaPort 4711`.
+**Check:** the service starts locally and answers. If the usual port is taken:
+`npx serverless offline start --stage local --httpPort 4710 --lambdaPort 4711`.
 
 ## 8. CI
 
 - Lint, unit tests and `npx serverless print --stage <stage>` for each stage on every pull request
   (see `.github/workflows/validations.yml` here).
-- **Deploy step:** `serverless/github-action@v3.x` runs upstream `serverless` inside its own container
-  with Node 18, ignoring `setup-node` and the osls alias. Replace it with plain steps:
+- **Deploy step:** `serverless/github-action@v3.x` runs inside its own container with Node 18,
+  ignoring `setup-node`; its global `serverless` hands over to the one in `node_modules`, which is now
+  osls, and osls refuses Node 18. The step **must** be replaced with plain steps:
 
   ```yaml
   - uses: actions/setup-node@v4
@@ -306,7 +299,7 @@ dependencies). Copy from the blueprint: `tsconfig.test.json` and `test/helpers.t
 "test": "rm -rf .test-build && tsc --project tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-exclude='.test-build/test/**' --test-coverage-exclude='test/**' '.test-build/test/**/*.test.js'"
 ```
 
-- Add `.test-build/` to `.gitignore`, and `"!test/**"`, `"!.test-build/**"`, `"!patches/**"` to
+- Add `.test-build/` to `.gitignore`, and `"!test/**"`, `"!.test-build/**"` to
   `package.patterns` in `serverless.yml`.
 - Adjust `include` in `tsconfig.test.json` to the service's source folders.
 - Write, at minimum: one test per handler that invokes it with `buildApiEvent()` (real headers) and
@@ -326,6 +319,11 @@ npm audit fix         # never --force
 npm audit --omit=dev  # production: aim for 0
 ```
 
+Advisories in development tooling that have no fixed release can often be cleared with a scoped
+`overrides` entry instead of waiting: see the `overrides` block in the blueprint's `package.json`
+(`globby` 11 for `serverless-plugin-typescript`, `glob` 14 for `typescript-json-schema`). After adding
+one, reinstall the affected package so the lockfile re-resolves, and run the full checks again.
+
 Report what remains and why in the pull request. Do not take major-version bumps as part of this work.
 
 ---
@@ -336,7 +334,7 @@ Run from a clean checkout on Node 26; all of it must pass:
 
 ```bash
 rm -rf node_modules .build .serverless .test-build
-npm ci                                   # patch applied, schemas up to date
+npm ci                                   # schemas up to date, no patch step
 npm run lint
 npm test
 npx tsc --noEmit
@@ -355,6 +353,6 @@ this guide that did not apply, and — always — that **no real deployment was 
 ## What this guide deliberately does not do
 
 - Deploy anything.
-- Move to upstream Serverless v4 or to osls 4 (a separate migration).
+- Move to upstream Serverless Framework v4 (a different, non-open-source product).
 - Change the package manager.
 - Raise `tsconfig` `target` or take major dependency upgrades.
