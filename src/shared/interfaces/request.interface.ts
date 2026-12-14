@@ -28,6 +28,13 @@ export interface Request {
     'x-app-version'?: string;
     /** Opaque identity token forwarded from the caller. */
     'x-user-token'?: string;
+    /**
+     * Every other incoming header (`host`, `user-agent`, `content-type`, …).
+     * `APIHandler` passes them through untouched, so the generated schema must
+     * accept them — without this index signature `--noExtraProps` would reject
+     * every real HTTP request with a schema validation error.
+     */
+    [headerName: string]: string | undefined;
   };
 }
 

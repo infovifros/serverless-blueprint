@@ -8,7 +8,7 @@ matches project conventions exactly.
 
 ## Stack
 
-- **Runtime**: Node.js 22, TypeScript 5, strict mode
+- **Runtime**: Node.js 26 (Lambda `nodejs26.x`), TypeScript 5, strict mode
 - **Framework**: Serverless Framework v3 + `serverless-offline`
 - **Handler base**: `@vifros/aws-serverless-core` — `APIHandler`, `HandlerResponse`, `HandlerError`, `Logger`
 - **Validation**: AJV via JSON Schema (auto-generated from TypeScript interfaces by `typescript-json-schema`)
@@ -109,15 +109,16 @@ export interface MyActionRequest extends Request {
 
 Single `handler.ts` per event — no `APIHandler`, no schema, no request interface required:
 ```typescript
-import {ScheduledEvent, Context, Callback} from 'aws-lambda';
+import {ScheduledEvent, Context} from 'aws-lambda';
 import {Logger} from '@vifros/aws-serverless-core';
 
 const logger = new Logger();
 
-export async function handler(event: ScheduledEvent, _context: Context, callback: Callback): Promise<void> {
+// No `callback` parameter: Lambda nodejs24.x+ rejects handlers that declare one.
+export async function handler(event: ScheduledEvent, _context: Context): Promise<string> {
   logger.info('[myEvent] Processing event');
   // ... logic
-  callback(null, 'done');
+  return 'done';
 }
 ```
 

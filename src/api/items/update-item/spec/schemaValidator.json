@@ -11,7 +11,9 @@
             "type": "string"
         },
         "headers": {
-            "additionalProperties": false,
+            "additionalProperties": {
+                "type": "string"
+            },
             "properties": {
                 "x-app-name": {
                     "description": "Client application name.",

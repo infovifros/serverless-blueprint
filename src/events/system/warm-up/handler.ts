@@ -1,4 +1,4 @@
-import {Callback, Context, ScheduledEvent} from 'aws-lambda';
+import {Context, ScheduledEvent} from 'aws-lambda';
 import {InvokeCommand, LambdaClient} from '@aws-sdk/client-lambda';
 import {Logger} from '@vifros/aws-serverless-core';
 
@@ -48,9 +48,11 @@ async function invokeWithWarmPing(qualifiedFunctionName: string): Promise<void> 
  *
  * Triggered by a CloudWatch Events / EventBridge schedule (see `config/functions/system.yml`).
  * Each invocation pings every function in `FUNCTIONS_TO_WARM` asynchronously.
+ *
+ * Do not add a third `callback` parameter: from `nodejs24.x` on, Lambda refuses to initialise a
+ * handler that declares one (`Runtime.CallbackHandlerDeprecated`). Return the value instead.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function handler(_event: ScheduledEvent, _context: Context, callback: Callback): Promise<void> {
+export async function handler(_event: ScheduledEvent, _context: Context): Promise<string> {
   logger.info('[warm-up] Starting warm-up cycle', {functionCount: FUNCTIONS_TO_WARM.length});
 
   const serviceName = process.env.SERVICE_NAME ?? 'serverless-blueprint';
@@ -63,5 +65,5 @@ export async function handler(_event: ScheduledEvent, _context: Context, callbac
   }
 
   logger.info('[warm-up] Warm-up cycle complete');
-  callback(null, 'Warm-up cycle complete');
+  return 'Warm-up cycle complete';
 }
