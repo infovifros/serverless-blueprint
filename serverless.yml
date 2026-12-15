@@ -84,7 +84,10 @@ package:
     - "!.git/**"
     - "!docs/postman/**"
     - "!scripts/**"
-    - "!test/**"
+    # Tests live next to the source files; none of them is deployed.
+    - "!src/**/*.spec.*"
+    - "!src/**/*.integration-spec.*"
+    - "!src/shared/testing/**"
     - "!local/**"
     - "!.aws-emulator/**"
     - "!docker-compose.yml"

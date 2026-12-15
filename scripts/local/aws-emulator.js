@@ -241,7 +241,7 @@ function integrationTests(extraArguments) {
   resources();
   info('→ Running the integration tests against the emulator…\n');
   Object.assign(process.env, localFunctionEnvironment());
-  runForeground(process.execPath, ['--test', ...extraArguments, '.test-build/test/integration/*.test.js']);
+  runForeground(process.execPath, ['--test', ...extraArguments, '.test-build/src/**/*.integration-spec.js']);
 }
 
 function exec(commandLine) {

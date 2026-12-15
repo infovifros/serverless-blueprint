@@ -221,6 +221,7 @@ Additional JSDoc annotations supported by `typescript-json-schema`:
 
 - **No `any` types** — use `unknown` or proper TypeScript types
 - **No `console.*`** — always use `Logger`
+- **Tests live next to the file they test, named `.spec.ts`** (`handler.ts` → `handler.spec.ts`); integration tests are `*.integration-spec.ts`. No `test/` folder, no `.test.ts`. Shared helpers are in `src/shared/testing/`
 - **No logic in `handler.ts`** — entry point only, delegate to `{action}.ts`
 - **All comments and variable names in English**
 - **Descriptive variable names** — `createdItem` not `item`, `itemId` not `id`

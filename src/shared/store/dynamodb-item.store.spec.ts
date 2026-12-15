@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
-import {afterEach, beforeEach, describe, it} from 'node:test';
+import {describe, it} from 'node:test';
 import {DynamoDBDocumentClient} from '@aws-sdk/lib-dynamodb';
-import {DynamoDBBaseModel, HandlerError} from '@vifros/aws-serverless-core';
+import {DynamoDBBaseModel} from '@vifros/aws-serverless-core';
 
-import {getItemStore, setItemStore} from '../src/shared/store';
-import {DynamoDbItemStore} from '../src/shared/store/dynamodb-item.store';
-import {UNKNOWN_ITEM_ID, UUID_PATTERN, silenceConsole} from './helpers';
+import {DynamoDbItemStore} from './dynamodb-item.store';
+import {UNKNOWN_ITEM_ID, UUID_PATTERN, silenceConsole} from '../testing/test-helpers';
 
 type StoredRecord = Record<string, unknown>;
 
@@ -23,7 +22,7 @@ interface SentCommand {
 /**
  * A document client that keeps records in a `Map` and applies the few DynamoDB rules the store relies
  * on (conditions, key lookup, prefix query). It also records every command, so the tests can assert on
- * what was sent. `test/integration/` runs the same store against a real DynamoDB API (AWS Emulator).
+ * what was sent. `src/api/items/items.integration-spec.ts` runs the same store against a real DynamoDB API (AWS Emulator).
  */
 class FakeDocumentClient {
   readonly records = new Map<string, StoredRecord>();
@@ -181,37 +180,5 @@ describe('DynamoDbItemStore', () => {
     assert.equal(client.records.size, 0);
     assert.equal(await store.findById(createdItem.id), undefined);
     assert.equal(await store.delete(createdItem.id), false);
-  });
-});
-
-describe('getItemStore', () => {
-  const originalTableName = process.env.ITEMS_TABLE_NAME;
-
-  beforeEach(() => setItemStore(undefined));
-
-  afterEach(() => {
-    setItemStore(undefined);
-    if (originalTableName === undefined) delete process.env.ITEMS_TABLE_NAME;
-    else process.env.ITEMS_TABLE_NAME = originalTableName;
-  });
-
-  it('builds the DynamoDB store once and reuses it', () => {
-    process.env.ITEMS_TABLE_NAME = 'items-table';
-
-    const itemStore = getItemStore();
-
-    assert.ok(itemStore instanceof DynamoDbItemStore);
-    assert.equal(getItemStore(), itemStore);
-  });
-
-  it('fails with a clear 500 when ITEMS_TABLE_NAME is not set', () => {
-    delete process.env.ITEMS_TABLE_NAME;
-
-    assert.throws(getItemStore, (error: unknown) => {
-      assert.ok(error instanceof HandlerError);
-      assert.match(error.message, /ITEMS_TABLE_NAME is not set/);
-      assert.equal(error.statusCode, 500);
-      return true;
-    });
   });
 });

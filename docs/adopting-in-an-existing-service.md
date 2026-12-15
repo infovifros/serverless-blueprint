@@ -292,18 +292,21 @@ docker rm -f ric
 ## 10. Unit tests
 
 If the service has no tests, set them up the way the blueprint does (Node's built-in runner, no new
-dependencies). Copy from the blueprint: `tsconfig.test.json` and `test/helpers.ts`. Then:
+dependencies). Copy from the blueprint: `tsconfig.test.json` and `src/shared/testing/test-helpers.ts`. Tests live next
+to the file they test and are named `.spec.ts` (`handler.ts` → `handler.spec.ts`); there is no `test/`
+folder. Then:
 
 ```jsonc
 // package.json
-"test": "rm -rf .test-build && tsc --project tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-exclude='.test-build/test/**' --test-coverage-exclude='test/**' '.test-build/test/**/*.test.js'"
+"test": "rm -rf .test-build && tsc --project tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-exclude='**/*.spec.js' --test-coverage-exclude='**/*.spec.ts' --test-coverage-exclude='**/testing/**' '.test-build/src/**/*.spec.js'"
 ```
 
-- Add `.test-build/` to `.gitignore`, and `"!test/**"`, `"!.test-build/**"` to
-  `package.patterns` in `serverless.yml`.
+- Add `.test-build/` to `.gitignore`, and `"!src/**/*.spec.*"`, `"!src/**/*.integration-spec.*"`,
+  `"!src/shared/testing/**"`, `"!.test-build/**"` to `package.patterns` in `serverless.yml`, so no test
+  is deployed.
 - Adjust `include` in `tsconfig.test.json` to the service's source folders.
 - Write, at minimum: one test per handler that invokes it with `buildApiEvent()` (real headers) and
-  asserts status code and body, and the wiring checks from `test/docs-and-system.test.ts` (every
+  asserts status code and body, and the wiring checks from `src/project-wiring.spec.ts` (every
   function points to a real handler; committed schemas match their interfaces).
 - Add the coverage thresholds (`--test-coverage-lines=90 …`) once the suite covers the service; do not
   add a gate that fails on day one.
@@ -359,7 +362,7 @@ is independent from the others: do it in its own pull request.
 5. Run `npm start`. If a resource fails to create, follow
    `docs/local-development.md` § "When a resource is not supported".
 6. Add an integration test per AWS service the code uses, modelled on
-   `test/integration/items.emulator.test.ts`, and add `npm run test:integration` to CI.
+   `src/api/items/items.integration-spec.ts`, and add `npm run test:integration` to CI.
 
 **Check:** `npm run local:reset && npm run test:integration` passes, `npm start` serves a read and a
 write that go through each resource, and `git grep -n "localhost:8000\|localhost:9324\|IS_OFFLINE"`

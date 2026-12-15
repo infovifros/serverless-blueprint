@@ -35,7 +35,9 @@ serverless-blueprint/
 │   │   ├── items/            # CRUD for the Item resource
 │   │   │   └── <action>/
 │   │   │       ├── handler.ts             # Lambda entry point — thin, no logic
+│   │   │       ├── handler.spec.ts        # Its tests, next to it
 │   │   │       ├── <action>.ts            # Business logic function
+│   │   │       ├── <action>.spec.ts       # Its tests, next to it
 │   │   │       └── spec/
 │   │   │           ├── request.interface.ts   # Request type extending Request
 │   │   │           └── schemaValidator.json   # AJV schema (auto-generated, POST/PUT/PATCH)
@@ -45,9 +47,8 @@ serverless-blueprint/
 │   └── shared/
 │       ├── enums/            # Shared string enums (error messages, etc.)
 │       ├── interfaces/       # Base request / response interfaces
-│       └── store/            # Item model, the ItemStore contract and its DynamoDB implementation
-├── test/                     # Unit tests (Node's built-in test runner)
-│   └── integration/          # Integration tests, run against the local AWS Emulator
+│       ├── store/            # Item model, the ItemStore contract and its DynamoDB implementation
+│       └── testing/          # Test helpers and the in-memory ItemStore used by unit tests (never deployed)
 ├── config/
 │   ├── env/                  # Stage-specific environment variables (local.yml, dev.yml)
 │   ├── functions/            # Serverless function definitions, one file per domain
@@ -265,7 +266,7 @@ Full guide: `docs/local-development.md`. The rules:
 | `npm run local:resources` | Create or update the resources of `serverless.yml` in the emulator |
 | `npm run local:exec -- <command>` | Run a command against the emulator (`aws …`, a script) |
 | `npm run test:integration` | Integration tests against the emulator (needs Docker) |
-| `npm run lint` | ESLint across `src/` and `test/` |
+| `npm run lint` | ESLint across `src/` (tests included) |
 | `npm test` | Unit tests (Node's built-in runner) with a coverage gate |
 | `npm run verify:lambda` | Package and load every handler in the real Lambda Node.js image (Docker) |
 | `npm run lint:fix` | Auto-fix linting issues |
@@ -274,25 +275,34 @@ Full guide: `docs/local-development.md`. The rules:
 
 ---
 
-## Unit tests
+## Tests
 
-Tests live in `test/` and run with Node's built-in test runner — no extra dependencies, no Docker.
-The store is replaced by `test/in-memory-item.store.ts` through `setItemStore()`.
-`npm test` compiles `src/` + `test/` into `.test-build/` and fails under 90% lines / 90% functions /
-80% branches. CI runs it on every pull request.
+**A test lives next to the file it tests, with the same name and `.spec.ts`:** `create-item.ts` →
+`create-item.spec.ts`, `handler.ts` → `handler.spec.ts`, in the same folder. There is no `test/` folder;
+do not create one, and do not name a test `.test.ts`.
 
-Every new endpoint ships with tests in the same pull request:
-- **Business logic** (`<action>.ts`): call the function directly — happy path, every error it throws.
-- **Handler** (`handler.ts`): invoke it with `buildApiEvent()` from `test/helpers.ts`, which sends the
-  headers a real client sends, and assert status code and body — including one case per validation rule.
+They run with Node's built-in test runner — no extra dependencies, no Docker. The store is replaced by
+`src/shared/testing/in-memory-item.store.ts` through `setItemStore()`. `npm test` compiles `src/` into
+`.test-build/` and fails under 90% lines / 90% functions / 80% branches. CI runs it on every pull request.
 
-**Integration tests** live in `test/integration/` and run with `npm run test:integration`: the real
-handlers and store against the emulator. Code that talks to an AWS service ships with one, since the
-unit tests never touch the AWS API. They must refuse to run unless `AWS_ENDPOINT_URL` is the emulator.
+Every new endpoint ships with its two spec files in the same pull request:
+- **`<action>.spec.ts`** — the business logic: call the function directly; happy path, every error it throws.
+- **`handler.spec.ts`** — the handler: invoke it with `buildApiEvent()` from
+  `src/shared/testing/test-helpers.ts`, which sends the headers a real client sends, and assert status
+  code and body — including one case per validation rule.
 
-`test/docs-and-system.test.ts` also checks the project wiring: every function in `config/functions/`
-points to a real handler, every HTTP route is in the Swagger spec, the committed schemas match their
-interfaces, and the warm-up list matches `items.yml`.
+**Integration tests** are named `*.integration-spec.ts`, also next to the code
+(`src/api/items/items.integration-spec.ts`), and run with `npm run test:integration`: the real handlers
+and store against the emulator. Code that talks to an AWS service ships with one, since the unit tests
+never touch the AWS API. They must refuse to run unless `AWS_ENDPOINT_URL` is the emulator.
+
+Helpers shared by several tests go in `src/shared/testing/`; production code never imports from it.
+Spec files and that folder are excluded from the deployed package (`package.patterns` in `serverless.yml`).
+
+`src/project-wiring.spec.ts` is the one spec with no source file beside it: it checks the wiring of the
+whole project — every function in `config/functions/` points to a real handler and the committed
+schemas match their interfaces. The Swagger and warm-up specs check that every HTTP route is documented
+and that the warm-up list matches `items.yml`.
 
 ---
 
@@ -311,6 +321,7 @@ approach for real secrets — never commit actual secret values.
 
 - **No `any` types** — use proper TypeScript types or `unknown`
 - **No `console.*`** — always use `Logger`
+- **Tests next to the file they test, named `.spec.ts`** — no `test/` folder, no `.test.ts` (see "Tests")
 - **All comments and variable names in English**
 - **Descriptive variable names** — prefer `createdItem` over `item`, `itemId` over `id`
 - Prettier + ESLint enforce formatting automatically

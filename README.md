@@ -91,7 +91,9 @@ serverless-blueprint/
 │   │   ├── items/            CRUD for the Item resource
 │   │   │   └── <action>/
 │   │   │       ├── handler.ts             Lambda entry point — thin, no logic
+│   │   │       ├── handler.spec.ts        Its tests, next to it
 │   │   │       ├── <action>.ts            Business logic function
+│   │   │       ├── <action>.spec.ts       Its tests, next to it
 │   │   │       └── spec/
 │   │   │           ├── request.interface.ts   Request type extending Request
 │   │   │           └── schemaValidator.json   AJV schema (auto-generated, POST/PUT/PATCH)
@@ -101,9 +103,8 @@ serverless-blueprint/
 │   └── shared/
 │       ├── enums/            Shared string enums (error messages, etc.)
 │       ├── interfaces/       Base request / response interfaces
-│       └── store/            Item model, the ItemStore contract and its DynamoDB implementation
-├── test/                     Unit tests (Node's built-in test runner)
-│   └── integration/          Integration tests, run against the local AWS Emulator
+│       ├── store/            Item model, the ItemStore contract and its DynamoDB implementation
+│       └── testing/          Test helpers and the in-memory ItemStore used by unit tests (never deployed)
 ├── config/
 │   ├── env/                  Stage-specific environment variables (local.yml, dev.yml)
 │   ├── functions/            Serverless function definitions, one file per domain
@@ -159,7 +160,7 @@ serverless-blueprint/
 
 6. Run `npm run schema && npm run swagger` to regenerate the schemas and the OpenAPI spec
 
-7. Add unit tests in `test/` and run `npm run lint && npm test`
+7. Add `<action>.spec.ts` and `handler.spec.ts` next to the files they test, and run `npm run lint && npm test`
 
 Or just use `/project:new-endpoint` in Claude Code — it does all of this automatically.
 

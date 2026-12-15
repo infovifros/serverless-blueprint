@@ -27,7 +27,7 @@ jobs:
         run: npm test
 
       # Builds the AWS Emulator image, starts it, creates the resources of serverless.yml in it and runs
-      # test/integration/ against it. The runner's Docker is all it needs.
+      # the *.integration-spec.ts tests against it. The runner's Docker is all it needs.
       - name: Run integration tests (AWS Emulator)
         run: npm run test:integration
         timeout-minutes: 15

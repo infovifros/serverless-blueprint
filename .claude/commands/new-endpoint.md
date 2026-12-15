@@ -120,10 +120,12 @@ In `docs/postman/serverless-blueprint.collection.json`, add a new request entry 
 
 ### 10. Add unit tests
 
-In `test/`, add tests for the new endpoint (see `test/items.logic.test.ts` and `test/items.handlers.test.ts`):
-- the business-logic function: happy path and every error it throws;
-- the handler, invoked with `buildApiEvent()` from `test/helpers.ts`: status code and body, plus one
-  case per validation rule when the endpoint has a schema.
+Tests live next to the file they test, named `.spec.ts` — never in a `test/` folder, never `.test.ts`.
+In the endpoint's folder add (see `src/api/items/create-item/` for both):
+- `<action>.spec.ts` — the business-logic function: happy path and every error it throws;
+- `handler.spec.ts` — the handler, invoked with `buildApiEvent()` from
+  `src/shared/testing/test-helpers.ts`: status code and body, plus one case per validation rule when
+  the endpoint has a schema.
 
 ### 11. Verify
 

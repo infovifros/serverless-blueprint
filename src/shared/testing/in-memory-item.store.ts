@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 
-import {CreateItemPayload, Item, ItemStore, UpdateItemPayload} from '../src/shared/store';
+import {CreateItemPayload, Item, ItemStore, UpdateItemPayload} from '../store';
 
 // ─── In-memory store ──────────────────────────────────────────────────────────
 

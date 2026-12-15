@@ -3,13 +3,13 @@ import {before, describe, it, mock} from 'node:test';
 import {DynamoDBClient} from '@aws-sdk/client-dynamodb';
 import {DynamoDBDocumentClient, GetCommand} from '@aws-sdk/lib-dynamodb';
 
-import {handler as createItemHandler} from '../../src/api/items/create-item/handler';
-import {handler as deleteItemHandler} from '../../src/api/items/delete-item/handler';
-import {handler as getItemHandler} from '../../src/api/items/get-item/handler';
-import {handler as listItemsHandler} from '../../src/api/items/list-items/handler';
-import {handler as updateItemHandler} from '../../src/api/items/update-item/handler';
-import {Item, setItemStore} from '../../src/shared/store';
-import {UNKNOWN_ITEM_ID, UUID_PATTERN, buildApiEvent, invoke, silenceConsole} from '../helpers';
+import {handler as createItemHandler} from './create-item/handler';
+import {handler as deleteItemHandler} from './delete-item/handler';
+import {handler as getItemHandler} from './get-item/handler';
+import {handler as listItemsHandler} from './list-items/handler';
+import {handler as updateItemHandler} from './update-item/handler';
+import {Item, setItemStore} from '../../shared/store';
+import {UNKNOWN_ITEM_ID, UUID_PATTERN, buildApiEvent, invoke, silenceConsole} from '../../shared/testing/test-helpers';
 
 /**
  * Integration tests: the real handlers, the real `DynamoDbItemStore` and the AWS SDK, against the

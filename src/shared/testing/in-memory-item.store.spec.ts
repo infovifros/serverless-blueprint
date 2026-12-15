@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 
 import {InMemoryItemStore} from './in-memory-item.store';
-import {UNKNOWN_ITEM_ID, UUID_PATTERN} from './helpers';
+import {UNKNOWN_ITEM_ID, UUID_PATTERN} from './test-helpers';
 
 describe('InMemoryItemStore (the test double for ItemStore)', () => {
   const itemStore = new InMemoryItemStore();

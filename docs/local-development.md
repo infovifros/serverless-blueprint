@@ -135,8 +135,8 @@ a queue URL is the one thing that differs between the emulator and AWS.
 - `index.ts` — `getItemStore()`, which builds the store on first use.
 - `config/resources/dynamodb.yml` — the table.
 
-Unit tests (`npm test`) replace the store with `test/in-memory-item.store.ts` and need no Docker.
-Integration tests (`npm run test:integration`, in `test/integration/`) run the real handlers against the
+Unit tests (`npm test`) replace the store with `src/shared/testing/in-memory-item.store.ts` and need no Docker.
+Integration tests (`npm run test:integration`, `src/api/items/items.integration-spec.ts`) run the real handlers against the
 emulator's DynamoDB, and refuse to start if `AWS_ENDPOINT_URL` is not the local emulator.
 
 ## Things to know
