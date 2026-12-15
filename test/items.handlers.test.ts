@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import {describe, it} from 'node:test';
+import {after, before, describe, it} from 'node:test';
 
 import {handler as createItemHandler} from '../src/api/items/create-item/handler';
 import {handler as deleteItemHandler} from '../src/api/items/delete-item/handler';
 import {handler as getItemHandler} from '../src/api/items/get-item/handler';
 import {handler as listItemsHandler} from '../src/api/items/list-items/handler';
 import {handler as updateItemHandler} from '../src/api/items/update-item/handler';
-import {Item} from '../src/shared/store/in-memory.store';
+import {Item, setItemStore} from '../src/shared/store';
 import {UNKNOWN_ITEM_ID, UUID_PATTERN, buildApiEvent, invoke, silenceConsole} from './helpers';
+import {InMemoryItemStore} from './in-memory-item.store';
 
 const validItem = {name: 'Standing Desk', description: 'Electric, 140 cm', price: 349.5};
 
@@ -18,6 +19,10 @@ async function createItemThroughApi(itemBody: unknown = validItem): Promise<Item
 
 describe('items HTTP handlers', () => {
   silenceConsole();
+
+  // Handlers run against the in-memory ItemStore. test/integration/ runs them against DynamoDB.
+  before(() => setItemStore(new InMemoryItemStore()));
+  after(() => setItemStore(undefined));
 
   describe('POST /v1/items', () => {
     it('creates the item and answers 201, with the headers a real client sends', async () => {
@@ -78,6 +83,8 @@ describe('items HTTP handlers', () => {
     });
 
     it('paginates with page and limit from the query string', async () => {
+      for (let created = 0; created < 3; created++) await createItemThroughApi();
+
       const {body} = await invoke<{data: Item[]; total: number}>(
         listItemsHandler,
         buildApiEvent('GET', '/v1/items', {queryStringParameters: {page: '1', limit: '2'}}),

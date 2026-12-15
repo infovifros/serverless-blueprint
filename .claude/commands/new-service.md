@@ -11,7 +11,7 @@ Ask the user for any missing details, then execute all steps below without pausi
 - **Domain name** (kebab-case, e.g. `orders`, `products`, `notifications`)
 - **First endpoint or event** — at minimum one action to scaffold as an example
 - **Data model** — what does the main resource look like? (fields, types)
-- **Store type** — in-memory (for now), DynamoDB, RDS?
+- **Storage** — which AWS resource holds the data (DynamoDB table by default)? It is declared in `config/resources/` and runs in the AWS Emulator locally — never an in-memory substitute. See `docs/local-development.md` § "Adding a resource".
 
 ---
 
@@ -23,7 +23,7 @@ Create the model and store in `src/shared/store/` (or a domain-specific store if
 
 ```typescript
 // src/shared/store/{domain}.store.ts
-import {v4 as uuidv4} from 'uuid';
+import {randomUUID} from 'node:crypto';
 
 export interface {Model} {
   id: string;

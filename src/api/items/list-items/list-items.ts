@@ -1,12 +1,12 @@
 import {Logger} from '@vifros/aws-serverless-core';
-import {itemStore, Item} from '../../../shared/store/in-memory.store';
+import {getItemStore, Item} from '../../../shared/store';
 import {ListResourceResponse} from '../../../shared/interfaces/response.interface';
 import {ListItemsRequest} from './spec/request.interface';
 
 const logger = new Logger();
 
 /**
- * Returns all items from the in-memory store.
+ * Returns all items from the store.
  *
  * Supports optional pagination via `page` and `limit` query parameters.
  * When neither is provided the full list is returned.
@@ -14,7 +14,7 @@ const logger = new Logger();
 async function listItems(request: ListItemsRequest): Promise<ListResourceResponse<Item>> {
   logger.info('[listItems] Fetching items', {page: request.page, limit: request.limit});
 
-  const allItems = itemStore.findAll();
+  const allItems = await getItemStore().findAll();
 
   if (!request.page && !request.limit) {
     logger.info('[listItems] Returning full list', {total: allItems.length});

@@ -232,8 +232,8 @@ npm install -D serverless-offline@^14.8.5
 the only patch, remove `patch-package` from `devDependencies` and from `postinstall` too.
 
 - Companion plugins: `serverless-offline-sqs` ≥ 9 (earlier versions pull in AWS SDK v2).
-- `useInProcess: true` under `custom.serverless-offline` is only for services that keep state in memory
-  between functions (the blueprint's demo store). A service with a real database does not need it.
+- Do not set `useInProcess: true` under `custom.serverless-offline`: it was only needed while the
+  blueprint kept its demo data in memory. State belongs in a resource (see step 12).
 
 **Check:** the service starts locally and answers. If the usual port is taken:
 `npx serverless offline start --stage local --httpPort 4710 --lambdaPort 4711`.
@@ -328,6 +328,48 @@ Report what remains and why in the pull request. Do not take major-version bumps
 
 ---
 
+## 12. Local AWS resources → AWS Emulator
+
+The blueprint runs every local AWS resource in [AWS Emulator](https://github.com/aws/aws-emulator),
+AWS's own emulator, instead of one tool per service. Read `docs/local-development.md` first. This step
+is independent from the others: do it in its own pull request.
+
+1. Copy `local/aws-emulator/Dockerfile`, `docker-compose.yml` (rename `name:` and `image:` to the
+   service), `scripts/local/aws-emulator.js` and `scripts/local/deploy-resources.js`. Add
+   `.aws-emulator/` to `.gitignore`, and `"!local/**"`, `"!.aws-emulator/**"`, `"!docker-compose.yml"`
+   to `package.patterns`.
+2. Copy the `start`, `local:*` and `test:integration` scripts from `package.json`, and add
+   `@aws-sdk/client-cloudformation` to `devDependencies`.
+3. Make sure every resource the code uses is declared under `resources:` in `serverless.yml`. A table
+   or queue that only existed in a `docker-compose.yml`, a `serverless-dynamodb-local` seed or a setup
+   script must become CloudFormation in `config/resources/`. If the real resource belongs to another
+   stack, declare it for the `local` stage only, with a CloudFormation `Condition`.
+4. Remove the old local backends and everything that points at them:
+
+   | Remove | Replace with |
+   |--------|--------------|
+   | `dynamodb-local` / `amazon/dynamodb-local` container, `serverless-dynamodb-local` | the emulator |
+   | ElasticMQ container, `serverless-offline-sqs` endpoint settings | the emulator |
+   | `serverless-s3-local`, MinIO | the emulator |
+   | `endpoint: 'http://localhost:8000'`, `region: 'localhost'`, `DynamoDBBaseModel.getConfigurations()`, `if (IS_OFFLINE)` branches | a client built with `{}` — `AWS_ENDPOINT_URL` does the rest |
+   | hard-coded local credentials in code | nothing: `npm start` provides them |
+
+   Databases that are not AWS APIs (MongoDB, PostgreSQL, Redis) stay as they are.
+5. Run `npm start`. If a resource fails to create, follow
+   `docs/local-development.md` § "When a resource is not supported".
+6. Add an integration test per AWS service the code uses, modelled on
+   `test/integration/items.emulator.test.ts`, and add `npm run test:integration` to CI.
+
+**Check:** `npm run local:reset && npm run test:integration` passes, `npm start` serves a read and a
+write that go through each resource, and `git grep -n "localhost:8000\|localhost:9324\|IS_OFFLINE"`
+finds nothing in `src/`.
+
+Known limits to plan for: the emulator keeps data in memory only, does not enforce IAM, and did not
+deliver SNS messages to SQS subscriptions when this guide was written. A function triggered by a queue
+or a schedule is still triggered by `serverless-offline` plugins or invoked by hand.
+
+---
+
 ## Definition of done
 
 Run from a clean checkout on Node 26; all of it must pass:
@@ -337,6 +379,7 @@ rm -rf node_modules .build .serverless .test-build
 npm ci                                   # schemas up to date, no patch step
 npm run lint
 npm test
+npm run test:integration                 # needs Docker; only once step 12 is done
 npx tsc --noEmit
 npx serverless print --stage dev   > /dev/null     # and every other stage
 npx serverless package --stage dev

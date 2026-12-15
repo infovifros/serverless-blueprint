@@ -11,3 +11,6 @@ WARM_LAMBDAS_SCHEDULE: "rate(5 minutes)"
 
 # Error alerting — leave empty locally; set to a real SNS ARN in dev/prod
 SNS_TOPIC_ARN_API_ERROR: ""
+
+# DynamoDB table of the Item resource. Locally it lives in the AWS Emulator (`npm start` creates it).
+ITEMS_TABLE_NAME: ${self:custom.itemsTableName}

@@ -11,4 +11,5 @@ export enum ErrorMessages {
   InvalidItemId = 'The provided item ID is not a valid UUID',
   MissingRequiredFields = 'One or more required fields are missing',
   InvalidPaginationParams = 'Pagination parameters must be positive integers',
+  ItemsTableNotConfigured = 'ITEMS_TABLE_NAME is not set: the items table is not configured for this stage',
 }

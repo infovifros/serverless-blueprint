@@ -2,7 +2,9 @@
 
 Production-ready AWS Serverless starter built on [`@vifros/aws-serverless-core`](https://github.com/infovifros/aws-serverless-core).
 
-Ships with a fully-functional in-memory CRUD API (entity: **Item**) that demonstrates the recommended patterns for the platform.  When starting a real service, replace the in-memory store with your database of choice.
+Ships with a fully-functional CRUD API (entity: **Item**) on DynamoDB that demonstrates the recommended patterns for the platform.
+
+Locally, every AWS resource lives in [AWS Emulator](https://github.com/aws/aws-emulator), AWS's own emulator of the AWS APIs: `npm start` brings up the emulator, the resources and the API. See [docs/local-development.md](docs/local-development.md).
 
 ---
 
@@ -10,6 +12,7 @@ Ships with a fully-functional in-memory CRUD API (entity: **Item**) that demonst
 
 - **Node.js 26** (`.nvmrc` / `.node-version` — run `nvm use`). The service deploys on the Lambda `nodejs26.x` runtime.
 - npm 9.1.2 or newer.
+- **Docker**, running — for the local AWS Emulator.
 
 The `serverless` command comes from [osls](https://github.com/oss-serverless/osls), the maintained MIT fork of the Serverless Framework (osls 4.x). It is installed locally by `npm install`; always run it as `npx serverless` or through the npm scripts, not from a global install.
 
@@ -21,12 +24,17 @@ cd serverless-blueprint
 nvm use          # Node 26
 npm install
 npm start
-# → API running at http://localhost:4000
+# → AWS Emulator started, resources created, API running at http://localhost:4000
 ```
+
+The first `npm start` builds the emulator image (a few minutes, about 2 GB). After that it takes seconds.
 
 Open Swagger UI: [http://localhost:4000/v1/swagger](http://localhost:4000/v1/swagger)
 
 Port 4000 already taken? Pick others for this run: `npm start -- --httpPort 4710 --lambdaPort 4711`.
+Emulator port 9297 taken? `AWS_EMULATOR_PORT=9397 npm start`.
+
+Stop the emulator with `npm run local:down`, or start again from empty with `npm run local:reset`.
 
 ---
 
@@ -42,7 +50,7 @@ Port 4000 already taken? Pick others for this run: `npm start -- --httpPort 4710
 | `GET` | `/v1/swagger` | Interactive Swagger UI |
 | `GET` | `/v1/swagger.json` | Raw OpenAPI 3.0 spec |
 
-The store is seeded with 3 demo items on startup.
+Items are stored in a DynamoDB table (`config/resources/dynamodb.yml`). Locally the table lives in the emulator and starts empty; its data lasts until `npm run local:down` or `npm run local:reset`.
 
 ---
 
@@ -93,17 +101,22 @@ serverless-blueprint/
 │   └── shared/
 │       ├── enums/            Shared string enums (error messages, etc.)
 │       ├── interfaces/       Base request / response interfaces
-│       └── store/            In-memory store singleton (replace with real DB)
+│       └── store/            Item model, the ItemStore contract and its DynamoDB implementation
 ├── test/                     Unit tests (Node's built-in test runner)
+│   └── integration/          Integration tests, run against the local AWS Emulator
 ├── config/
 │   ├── env/                  Stage-specific environment variables (local.yml, dev.yml)
-│   └── functions/            Serverless function definitions, one file per domain
+│   ├── functions/            Serverless function definitions, one file per domain
+│   └── resources/            AWS resources as CloudFormation (deployed to AWS and to the emulator)
+├── local/aws-emulator/       Dockerfile of the local AWS Emulator
 ├── docs/
 │   ├── openapi/swagger-v1.json   Generated OpenAPI spec — commit this file
 │   └── postman/              Postman collection + environment — import to test
 ├── scripts/
+│   ├── local/                Local AWS: emulator lifecycle and resource creation
 │   ├── schema-generator.sh   Generates JSON schemas from TS interfaces
 │   └── generate-swagger.js   Generates docs/openapi/swagger-v1.json from function configs
+├── docker-compose.yml        The local AWS Emulator service
 └── serverless.yml            Main Serverless Framework config
 ```
 
@@ -113,10 +126,13 @@ serverless-blueprint/
 
 | Command | Description |
 |---------|-------------|
-| `npm start` | Start serverless-offline on port 4000 (local stage) |
-| `npm test` | Run the unit tests with a coverage gate |
+| `npm start` | Start the AWS Emulator, create the resources and start serverless-offline on port 4000 |
+| `npm run local:up` / `local:down` / `local:reset` | Start, stop, or empty and recreate the local AWS Emulator |
+| `npm run local:resources` | Create or update the resources of `serverless.yml` in the emulator |
+| `npm run local:exec -- <command>` | Run a command against the emulator, e.g. `aws dynamodb list-tables` |
+| `npm test` | Run the unit tests with a coverage gate (no Docker needed) |
+| `npm run test:integration` | Run the integration tests against the emulator |
 | `npm run verify:lambda` | Load every handler in the real Lambda Node.js image, without deploying (needs Docker) |
-| `npm run start:dev` | Start with dev environment variables |
 | `npm run lint` | ESLint across all source files |
 | `npm run lint:fix` | Auto-fix lint issues |
 | `npm run schema` | Regenerate JSON schemas from TypeScript interfaces |
@@ -168,6 +184,8 @@ aws configure
 ```
 
 Update `config/env/dev.yml` with your actual AWS resource ARNs before deploying.
+
+The deploy creates the resources declared in `config/resources/` (the items table, kept on stack removal).
 
 ---
 

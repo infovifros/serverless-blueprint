@@ -36,7 +36,7 @@ src/
 └── shared/           ← Code shared across all domains
     ├── enums/
     ├── interfaces/
-    └── store/
+    └── store/        ← ItemStore contract + DynamoDB implementation (local: AWS Emulator)
 
 config/
 ├── env/              ← Stage environment variables (local.yml, dev.yml)
