@@ -17,6 +17,7 @@
     "local:resources": "node scripts/local/aws-emulator.js resources",
     "local:reset": "node scripts/local/aws-emulator.js reset",
     "local:down": "node scripts/local/aws-emulator.js down",
+    "local:update": "node scripts/local/aws-emulator.js update",
     "local:status": "node scripts/local/aws-emulator.js status",
     "local:logs": "node scripts/local/aws-emulator.js logs",
     "local:env": "node scripts/local/aws-emulator.js env",

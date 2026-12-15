@@ -47,8 +47,9 @@ is still there.
 | `npm run local:resources` | Create or update the resources of `serverless.yml` in the emulator |
 | `npm run local:reset` | Restart the emulator empty and recreate the resources |
 | `npm run local:down` | Stop the emulator (all its data is discarded) |
+| `npm run local:update` | Rebuild the image with the newest emulator build, then reset |
 | `npm run local:status` | Whether it is running, and where |
-| `npm run local:logs` | Follow the emulator's log |
+| `npm run local:logs` | Follow the emulator's log (`-- --no-follow` prints it and exits) |
 | `npm run local:exec -- <command>` | Run any command pointed at the emulator |
 | `npm run -s local:env` | Print the shell exports that point a terminal at the emulator |
 | `npm run test:integration` | Run the integration tests against the emulator |
@@ -143,6 +144,12 @@ emulator's DynamoDB, and refuse to start if `AWS_ENDPOINT_URL` is not the local 
 - **Everything is in memory.** `npm run local:down`, `local:reset`, or restarting Docker discards all
   data. The resources come back on the next `npm start`; the data does not. Put data you always need
   in a script you can re-run, or create it through the API.
+- **`DeletionPolicy: Retain` is ignored locally.** In AWS it keeps a table when its stack is deleted.
+  In the emulator every resource is deleted with its stack, so a failed attempt leaves nothing behind
+  and `npm run local:resources` can simply be run again after fixing the definition. Its error output
+  names the resource and the reason.
+- **Several services on one machine.** Each has its own emulator container (the Docker Compose project
+  is the `package.json` name) and needs its own port: `AWS_EMULATOR_PORT=9397 npm start`.
 - **HTTPS with a certificate generated on each start.** The emulator writes it to
   `.aws-emulator/9297/ca.pem` (git-ignored). Node reads `NODE_EXTRA_CA_CERTS` only when the process
   starts, which is why the API, the tests and ad-hoc commands are launched through
@@ -201,7 +208,14 @@ setup.
 
 ## Updating the emulator
 
-`local/aws-emulator/Dockerfile` installs the current long-term-support package (`LTS/latest`). To take a
-newer build: `docker compose build --no-cache aws-emulator`, then `npm run local:reset` and
-`npm run test:integration`. To freeze a version for the whole team, set `EMULATOR_CHANNEL` in that
-Dockerfile to a specific version path.
+`local/aws-emulator/Dockerfile` installs the current long-term-support package (`LTS/latest`), so the
+image holds the build that was current on the day it was built. To take the newest one:
+
+```bash
+npm run local:update        # rebuilds the image, restarts the emulator empty, recreates the resources
+npm run test:integration    # confirm the service still works on it
+```
+
+`npm run local:status` prints the version in use. The image (`aws-emulator:local`, about 2 GB) is shared
+by every service built from this blueprint on the same machine; each service still runs its own
+container, under a Docker Compose project named after its `package.json` name.

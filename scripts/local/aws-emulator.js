@@ -11,8 +11,9 @@
  *   resources  create or update the service's AWS resources in the emulator      (npm run local:resources)
  *   reset      restart the emulator with empty state and recreate the resources  (npm run local:reset)
  *   down       stop the emulator; everything in it is discarded                  (npm run local:down)
+ *   update     rebuild the image with the newest emulator build, then reset     (npm run local:update)
  *   status     say whether it is running and where                               (npm run local:status)
- *   logs       follow the emulator's log                                         (npm run local:logs)
+ *   logs       follow the emulator's log (`logs --no-follow` prints it and exits)  (npm run local:logs)
  *   env        print the shell exports that point the AWS CLI / SDKs at it       (npm run -s local:env)
  *   exec       run any command with that environment, e.g. `exec aws s3 ls`      (npm run local:exec -- …)
  *   test       up + resources, then the integration tests against the emulator   (npm run test:integration)
@@ -35,6 +36,15 @@ const CONTAINER_PORT = 9297;
 const HOST_PORT = Number(process.env.AWS_EMULATOR_PORT || CONTAINER_PORT);
 const CA_CERTIFICATE = path.join(STATE_DIRECTORY, String(CONTAINER_PORT), 'ca.pem');
 const LOCAL_STAGE = 'local';
+/**
+ * Docker Compose project, named after the package so that two services built from this blueprint do
+ * not share (or stop) each other's emulator.
+ */
+const COMPOSE_PROJECT = require(path.join(PROJECT_ROOT, 'package.json'))
+  .name.replace(/[^a-z0-9_-]/gi, '-')
+  .toLowerCase();
+/** npx and docker are .cmd shims on Windows, which Node only runs through a shell. */
+const USE_SHELL = process.platform === 'win32';
 const REGION = process.env.AWS_EMULATOR_REGION || 'us-east-1';
 
 /**
@@ -67,6 +77,11 @@ function childEnvironment() {
   return environment;
 }
 
+// Piping the output into `head` or closing the terminal is not an error.
+process.stdout.on('error', (error) => {
+  if (error.code !== 'EPIPE') throw error;
+});
+
 function fail(message) {
   process.stderr.write(`\n✖ ${message}\n`);
   process.exit(1);
@@ -77,8 +92,9 @@ function info(message) {
 }
 
 function compose(composeArguments, options = {}) {
-  return spawnSync('docker', ['compose', ...composeArguments], {
+  return spawnSync('docker', ['compose', '--project-name', COMPOSE_PROJECT, ...composeArguments], {
     cwd: PROJECT_ROOT,
+    shell: USE_SHELL,
     stdio: options.capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     encoding: 'utf8',
     env: {
@@ -98,9 +114,10 @@ function requireDocker() {
   }
 }
 
+/** True when the emulator container is running and published on the port this run expects. */
 function isRunning() {
-  const result = compose(['ps', '--status', 'running', '--quiet', 'aws-emulator'], {capture: true});
-  return result.status === 0 && result.stdout.trim().length > 0;
+  const result = compose(['port', 'aws-emulator', String(CONTAINER_PORT)], {capture: true});
+  return result.status === 0 && result.stdout.trim().endsWith(`:${HOST_PORT}`);
 }
 
 function up() {
@@ -115,7 +132,8 @@ function up() {
   }
 
   info('→ Starting AWS Emulator (the first run builds the image, which takes a few minutes)…');
-  const result = compose(['up', '--detach', '--wait', 'aws-emulator']);
+  // Also replaces a container left on another port, or by an older version of the Compose file.
+  const result = compose(['up', '--detach', '--wait', '--remove-orphans', 'aws-emulator']);
   if (result.status !== 0) {
     fail(
       `AWS Emulator did not start. See its log with: npm run local:logs\n` +
@@ -155,6 +173,8 @@ function status() {
     return;
   }
   info(`AWS Emulator is running at https://127.0.0.1:${HOST_PORT}`);
+  const version = compose(['exec', '--no-TTY', 'aws-emulator', 'aws-emulator', '--version'], {capture: true});
+  if (version.status === 0) info(version.stdout.trim().split('\n').slice(0, 2).join(', '));
   info(`CA certificate: ${CA_CERTIFICATE}`);
   info('Use the AWS CLI against it with: npm run local:exec -- aws dynamodb list-tables');
 }
@@ -167,7 +187,12 @@ function printEnvironment() {
 
 /** Replaces this process with a child that inherits the terminal, and exits with its code. */
 function runForeground(command, commandArguments) {
-  const child = spawn(command, commandArguments, {cwd: PROJECT_ROOT, stdio: 'inherit', env: childEnvironment()});
+  const child = spawn(command, commandArguments, {
+    cwd: PROJECT_ROOT,
+    stdio: 'inherit',
+    env: childEnvironment(),
+    shell: USE_SHELL,
+  });
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => child.kill(signal));
   }
@@ -199,6 +224,7 @@ function localFunctionEnvironment() {
     cwd: PROJECT_ROOT,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
+    shell: USE_SHELL,
   });
   if (result.status !== 0) fail(`"serverless print --stage ${LOCAL_STAGE}" failed:\n${result.stdout}${result.stderr}`);
 
@@ -244,12 +270,20 @@ switch (command) {
   case 'down':
     down();
     break;
+  case 'update':
+    requireDocker();
+    info('→ Rebuilding the image with the newest AWS Emulator build…');
+    if (compose(['build', '--pull', '--no-cache', 'aws-emulator']).status !== 0) fail('The image could not be built.');
+    down();
+    up();
+    resources();
+    break;
   case 'status':
     status();
     break;
   case 'logs':
     requireDocker();
-    compose(['logs', '--follow', '--tail', '100', 'aws-emulator']);
+    compose(['logs', '--tail', '200', ...(rest.includes('--no-follow') ? [] : ['--follow']), 'aws-emulator']);
     break;
   case 'env':
     printEnvironment();
@@ -261,5 +295,5 @@ switch (command) {
     integrationTests(rest);
     break;
   default:
-    fail('Usage: node scripts/local/aws-emulator.js <start|up|resources|reset|down|status|logs|env|exec|test>');
+    fail('Usage: node scripts/local/aws-emulator.js <start|up|resources|reset|down|update|status|logs|env|exec|test>');
 }

@@ -17,6 +17,8 @@ const path = require('node:path');
 const {
   CloudFormationClient,
   CreateStackCommand,
+  DeleteStackCommand,
+  DescribeEventsCommand,
   DescribeStackEventsCommand,
   DescribeStacksCommand,
   UpdateStackCommand,
@@ -38,6 +40,7 @@ function readServiceConfiguration() {
     cwd: PROJECT_ROOT,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
+    shell: process.platform === 'win32', // npx is a .cmd shim on Windows
   });
   if (result.status !== 0) {
     process.stderr.write(result.stdout + result.stderr);
@@ -60,13 +63,74 @@ async function waitForStack(cloudFormation, stackName) {
   }
 }
 
-async function stackExists(cloudFormation, stackName) {
+/**
+ * The template for the emulator: the one of `serverless.yml`, minus the retention policies.
+ *
+ * In AWS, `DeletionPolicy: Retain` protects real data when a stack is deleted. Locally the data is
+ * disposable, and a retained table or queue would outlive a failed attempt and collide by name with
+ * the next one. So here every resource is deleted with its stack.
+ */
+function buildLocalTemplate(template) {
+  const resources = {};
+  for (const [name, resource] of Object.entries(template.Resources)) {
+    const {DeletionPolicy: _deletionPolicy, UpdateReplacePolicy: _updateReplacePolicy, ...localResource} = resource;
+    resources[name] = localResource;
+  }
+  return {AWSTemplateFormatVersion: '2010-09-09', ...template, Resources: resources};
+}
+
+/** Every reason the emulator gives for a failed stack: resource failures and validation errors. */
+async function readFailureReasons(cloudFormation, stackName) {
+  const reasons = new Set();
+
+  const {StackEvents = []} = await cloudFormation.send(new DescribeStackEventsCommand({StackName: stackName}));
+  for (const event of StackEvents) {
+    const isResourceFailure =
+      event.ResourceStatus?.endsWith('_FAILED') && event.ResourceType !== 'AWS::CloudFormation::Stack';
+    if (isResourceFailure) {
+      reasons.add(`${event.LogicalResourceId} (${event.ResourceType}): ${event.ResourceStatusReason}`);
+    }
+  }
+
   try {
-    await cloudFormation.send(new DescribeStacksCommand({StackName: stackName}));
-    return true;
+    const {OperationEvents = []} = await cloudFormation.send(
+      new DescribeEventsCommand({StackName: stackName, Filters: {FailedEvents: true}}),
+    );
+    for (const event of OperationEvents) {
+      if (event.ValidationStatusReason) {
+        reasons.add(`${event.LogicalResourceId} (${event.ResourceType}): ${event.ValidationStatusReason}`);
+      }
+    }
+  } catch {
+    // Validation details are a bonus; the resource failures above are enough to act on.
+  }
+
+  return [...reasons];
+}
+
+/** The stack's status, or undefined when it does not exist. */
+async function readStackStatus(cloudFormation, stackName) {
+  try {
+    const {Stacks} = await cloudFormation.send(new DescribeStacksCommand({StackName: stackName}));
+    return Stacks[0].StackStatus;
   } catch (error) {
-    if (/does not exist/i.test(error.message)) return false;
+    if (/does not exist/i.test(error.message)) return undefined;
     throw error;
+  }
+}
+
+/** A stack whose creation failed cannot be updated: CloudFormation only lets it be deleted. */
+const STATUSES_TO_RECREATE = ['CREATE_FAILED', 'ROLLBACK_COMPLETE', 'ROLLBACK_FAILED', 'DELETE_FAILED'];
+
+async function deleteStack(cloudFormation, stackName) {
+  await cloudFormation.send(new DeleteStackCommand({StackName: stackName}));
+  const deadline = Date.now() + TIMEOUT_MILLISECONDS;
+  for (;;) {
+    const status = await readStackStatus(cloudFormation, stackName);
+    if (status === undefined || status === 'DELETE_COMPLETE') return;
+    if (status === 'DELETE_FAILED') throw new Error(`Could not delete stack ${stackName}. Run: npm run local:reset`);
+    if (Date.now() > deadline) throw new Error(`Timed out deleting stack ${stackName}`);
+    await sleep(POLL_INTERVAL_MILLISECONDS);
   }
 }
 
@@ -84,13 +148,20 @@ async function main() {
   const cloudFormation = new CloudFormationClient({});
   const parameters = {
     StackName: stackName,
-    TemplateBody: JSON.stringify({AWSTemplateFormatVersion: '2010-09-09', ...template}),
+    TemplateBody: JSON.stringify(buildLocalTemplate(template)),
     Capabilities: ['CAPABILITY_NAMED_IAM'],
   };
 
   process.stdout.write(`→ Creating ${resourceNames.length} resource(s) in the emulator (stack ${stackName})…\n`);
 
-  if (await stackExists(cloudFormation, stackName)) {
+  let existingStatus = await readStackStatus(cloudFormation, stackName);
+  if (STATUSES_TO_RECREATE.includes(existingStatus)) {
+    process.stdout.write(`  The previous attempt ended as ${existingStatus}; recreating the stack.\n`);
+    await deleteStack(cloudFormation, stackName);
+    existingStatus = undefined;
+  }
+
+  if (existingStatus !== undefined && existingStatus !== 'DELETE_COMPLETE') {
     try {
       await cloudFormation.send(new UpdateStackCommand(parameters));
     } catch (error) {
@@ -105,13 +176,16 @@ async function main() {
   const stack = await waitForStack(cloudFormation, stackName);
 
   if (!['CREATE_COMPLETE', 'UPDATE_COMPLETE'].includes(stack.StackStatus)) {
-    const {StackEvents} = await cloudFormation.send(new DescribeStackEventsCommand({StackName: stackName}));
-    for (const event of StackEvents.filter((stackEvent) => stackEvent.ResourceStatus.endsWith('_FAILED'))) {
-      process.stderr.write(`  ✖ ${event.LogicalResourceId} (${event.ResourceType}): ${event.ResourceStatusReason}\n`);
+    const reasons = await readFailureReasons(cloudFormation, stackName);
+    for (const reason of reasons) process.stderr.write(`  ✖ ${reason}\n`);
+    if (reasons.some((reason) => /already exists/i.test(reason))) {
+      process.stderr.write(
+        '  A resource with that name was created outside this stack. Start clean: npm run local:reset\n',
+      );
     }
     throw new Error(
-      `Stack ${stackName} ended as ${stack.StackStatus}. The emulator does not implement every resource ` +
-        'type or property; see docs/local-development.md § "When a resource is not supported".',
+      `Stack ${stackName} ended as ${stack.StackStatus}. Fix the cause above and run: npm run local:resources\n` +
+        '  If the emulator does not support the resource, see docs/local-development.md § "When a resource is not supported".',
     );
   }
 

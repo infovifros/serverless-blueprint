@@ -334,8 +334,9 @@ The blueprint runs every local AWS resource in [AWS Emulator](https://github.com
 AWS's own emulator, instead of one tool per service. Read `docs/local-development.md` first. This step
 is independent from the others: do it in its own pull request.
 
-1. Copy `local/aws-emulator/Dockerfile`, `docker-compose.yml` (rename `name:` and `image:` to the
-   service), `scripts/local/aws-emulator.js` and `scripts/local/deploy-resources.js`. Add
+1. Copy `local/aws-emulator/Dockerfile`, `docker-compose.yml`, `scripts/local/aws-emulator.js` and
+   `scripts/local/deploy-resources.js` unchanged: the Docker Compose project takes the service's
+   `package.json` name, and the image is shared between services. Add
    `.aws-emulator/` to `.gitignore`, and `"!local/**"`, `"!.aws-emulator/**"`, `"!docker-compose.yml"`
    to `package.patterns`.
 2. Copy the `start`, `local:*` and `test:integration` scripts from `package.json`, and add

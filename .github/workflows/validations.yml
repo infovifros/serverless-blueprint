@@ -34,7 +34,7 @@ jobs:
 
       - name: Show the emulator log on failure
         if: failure()
-        run: docker compose logs --tail 200 aws-emulator || true
+        run: npm run local:logs -- --no-follow || true
 
       - name: Validate serverless config
         run: |

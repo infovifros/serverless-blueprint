@@ -261,6 +261,7 @@ Full guide: `docs/local-development.md`. The rules:
 |---------|-------------|
 | `npm start` | Starts the AWS Emulator, creates the resources, starts serverless-offline on port 4000 |
 | `npm run local:up` / `local:down` / `local:reset` | Start, stop, or empty and recreate the emulator |
+| `npm run local:update` | Rebuild the emulator image with the newest build, then reset |
 | `npm run local:resources` | Create or update the resources of `serverless.yml` in the emulator |
 | `npm run local:exec -- <command>` | Run a command against the emulator (`aws …`, a script) |
 | `npm run test:integration` | Integration tests against the emulator (needs Docker) |

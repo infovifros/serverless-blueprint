@@ -128,6 +128,7 @@ serverless-blueprint/
 |---------|-------------|
 | `npm start` | Start the AWS Emulator, create the resources and start serverless-offline on port 4000 |
 | `npm run local:up` / `local:down` / `local:reset` | Start, stop, or empty and recreate the local AWS Emulator |
+| `npm run local:update` | Rebuild the emulator image with the newest build, then reset |
 | `npm run local:resources` | Create or update the resources of `serverless.yml` in the emulator |
 | `npm run local:exec -- <command>` | Run a command against the emulator, e.g. `aws dynamodb list-tables` |
 | `npm test` | Run the unit tests with a coverage gate (no Docker needed) |

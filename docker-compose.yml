@@ -1,14 +1,15 @@
 # Local AWS for this service: one container, AWS Emulator, serves every AWS API the code calls
 # (DynamoDB, SQS, S3, SNS, SSM, Secrets Manager, EventBridge, CloudFormation, ...).
 #
-# You normally do not run this file by hand: `npm start` and `npm run local:up` do it.
-name: serverless-blueprint
+# Do not run this file by hand: `npm start` and the `npm run local:*` commands do it, with the project
+# name, port and user it expects (scripts/local/aws-emulator.js).
 
 services:
   aws-emulator:
     build:
       context: ./local/aws-emulator
-    image: serverless-blueprint/aws-emulator:local
+    # One image for every service built from this blueprint: it is about 2 GB and identical for all.
+    image: aws-emulator:local
     # Run as the developer's own user, so the certificate it writes to .aws-emulator/ is readable on
     # Linux too. scripts/local/aws-emulator.js sets these two variables.
     user: "${AWS_EMULATOR_UID:-1000}:${AWS_EMULATOR_GID:-1000}"
