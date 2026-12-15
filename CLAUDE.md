@@ -205,8 +205,8 @@ Or follow the manual steps in `.claude/commands/new-endpoint.md`.
 - **No ESM-only dependencies loaded with `require()`.** The code compiles to CommonJS and the Lambda
   runtime rejects `require()` of an ES module (`ERR_REQUIRE_ESM`), even though plain Node 26 and
   `serverless-offline` accept it. That is why IDs come from `randomUUID()` (`node:crypto`) instead of
-  `uuid` ≥ 12, and why `@vifros/aws-serverless-core` must stay at 1.1.2 or newer (older versions
-  depend on `uuid` 13). Before adding a dependency, check that it still ships CommonJS.
+  `uuid` ≥ 12, and why `@vifros/aws-serverless-core` must stay at 1.1.4 or newer (versions up to
+  1.1.1 depend on `uuid` 13; 1.1.4 carries the DynamoDB fixes the local setup relies on). Before adding a dependency, check that it still ships CommonJS.
 - **The `serverless` command is osls 4.** `package.json` installs it as `"serverless": "npm:osls@^4"`, so
   `serverless.yml`, the plugins and every `serverless` / `sls` command work unchanged. It is not upstream
   Serverless Framework v4 (a different, non-open-source product); do not replace it with that, nor with
@@ -243,11 +243,12 @@ Full guide: `docs/local-development.md`. The rules:
   variable in both `config/env/local.yml` and `config/env/dev.yml` (built from the name, not `!Ref`).
 - **AWS SDK clients take no endpoint, region or credentials:** `new DynamoDBClient({})`. Locally
   `AWS_ENDPOINT_URL` (set by `npm start`) points them at the emulator. Never branch on `IS_OFFLINE` or
-  the stage to choose an endpoint, and do not use `DynamoDBBaseModel.getConfigurations()` (it points at
-  DynamoDB Local).
+  the stage to choose an endpoint. `DynamoDBBaseModel.getConfigurations()` is not needed (from core
+  1.1.4 it leaves the endpoint to the SDK when `AWS_ENDPOINT_URL` is set; older versions forced DynamoDB Local).
 - **Build clients on first use, not at module load** (see `getItemStore()` in `src/shared/store/index.ts`).
-- **`DynamoDBBaseModel.query()` always sends `ExpressionAttributeNames`;** DynamoDB rejects an empty one,
-  so write key conditions with `#names` (see `dynamodb-item.store.ts`).
+- **Write key conditions with `#name` placeholders** (see `dynamodb-item.store.ts`): they are safe with
+  DynamoDB reserved words. Core 1.1.4 or newer is required; older versions sent an empty
+  `ExpressionAttributeNames` on queries without placeholders, which DynamoDB rejects.
 - Start Node through the scripts (`npm start`, `npm run local:exec -- …`, `npm run test:integration`):
   the emulator serves HTTPS with a certificate generated on each start, and Node only reads
   `NODE_EXTRA_CA_CERTS` at startup.

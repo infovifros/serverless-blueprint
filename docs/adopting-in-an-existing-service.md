@@ -125,11 +125,14 @@ for(const [location,meta] of Object.entries(lock.packages)){
 A package on that list is only a problem if the service's code (or a CommonJS dependency) `require()`s
 it. Step 9 tells you for certain.
 
-## 5. Core library `@vifros/aws-serverless-core` ≥ 1.1.2
+## 5. Core library `@vifros/aws-serverless-core` ≥ 1.1.4
 
 ```bash
-npm install @vifros/aws-serverless-core@^1.1.2
+npm install @vifros/aws-serverless-core@^1.1.4
 ```
+
+1.1.2 is the first version that runs on Lambda `nodejs26.x`; 1.1.4 adds the DynamoDB fixes the AWS
+Emulator setup of step 12 relies on.
 
 Remove any `overrides` entry that pinned `uuid` for it.
 

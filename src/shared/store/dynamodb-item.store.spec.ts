@@ -132,7 +132,7 @@ describe('DynamoDbItemStore', () => {
 
     assert.deepEqual(await store.findAll(), [firstItem, secondItem, thirdItem]);
 
-    // DynamoDB rejects a query whose ExpressionAttributeNames is empty.
+    // The key condition uses #name placeholders, safe from DynamoDB reserved words.
     const queryCommand = client.sent.find((command) => command.name === 'QueryCommand');
     assert.deepEqual(queryCommand?.input.ExpressionAttributeNames, {'#partitionKey': 'PK', '#sortKey': 'SK'});
   });

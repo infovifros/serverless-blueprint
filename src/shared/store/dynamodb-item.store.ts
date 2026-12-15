@@ -68,8 +68,8 @@ export class DynamoDbItemStore implements ItemStore {
   }
 
   async findAll(): Promise<Item[]> {
-    // The base model pages through every result. It always sends ExpressionAttributeNames, and
-    // DynamoDB rejects an empty one, so the key attributes are written as #names here.
+    // The base model pages through every result. The key attributes are written as #names, which
+    // keeps the expression safe from DynamoDB reserved words.
     const {Items: records} = await this.model.query({
       KeyConditionExpression: '#partitionKey = :partition AND begins_with(#sortKey, :prefix)',
       ExpressionAttributeNames: {'#partitionKey': 'PK', '#sortKey': 'SK'},
