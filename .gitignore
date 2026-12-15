@@ -28,3 +28,6 @@ npm-debug.log*
 
 # Compiled unit tests
 .test-build/
+
+# AWS Emulator: certificate and settings of the current local run
+.aws-emulator/

@@ -125,11 +125,14 @@ for(const [location,meta] of Object.entries(lock.packages)){
 A package on that list is only a problem if the service's code (or a CommonJS dependency) `require()`s
 it. Step 9 tells you for certain.
 
-## 5. Core library `@vifros/aws-serverless-core` ≥ 1.1.2
+## 5. Core library `@vifros/aws-serverless-core` ≥ 1.1.4
 
 ```bash
-npm install @vifros/aws-serverless-core@^1.1.2
+npm install @vifros/aws-serverless-core@^1.1.4
 ```
+
+1.1.2 is the first version that runs on Lambda `nodejs26.x`; 1.1.4 adds the DynamoDB fixes the AWS
+Emulator setup of step 12 relies on.
 
 Remove any `overrides` entry that pinned `uuid` for it.
 
@@ -232,8 +235,8 @@ npm install -D serverless-offline@^14.8.5
 the only patch, remove `patch-package` from `devDependencies` and from `postinstall` too.
 
 - Companion plugins: `serverless-offline-sqs` ≥ 9 (earlier versions pull in AWS SDK v2).
-- `useInProcess: true` under `custom.serverless-offline` is only for services that keep state in memory
-  between functions (the blueprint's demo store). A service with a real database does not need it.
+- Do not set `useInProcess: true` under `custom.serverless-offline`: it was only needed while the
+  blueprint kept its demo data in memory. State belongs in a resource (see step 12).
 
 **Check:** the service starts locally and answers. If the usual port is taken:
 `npx serverless offline start --stage local --httpPort 4710 --lambdaPort 4711`.
@@ -292,18 +295,21 @@ docker rm -f ric
 ## 10. Unit tests
 
 If the service has no tests, set them up the way the blueprint does (Node's built-in runner, no new
-dependencies). Copy from the blueprint: `tsconfig.test.json` and `test/helpers.ts`. Then:
+dependencies). Copy from the blueprint: `tsconfig.test.json` and `src/shared/testing/test-helpers.ts`. Tests live next
+to the file they test and are named `.spec.ts` (`handler.ts` → `handler.spec.ts`); there is no `test/`
+folder. Then:
 
 ```jsonc
 // package.json
-"test": "rm -rf .test-build && tsc --project tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-exclude='.test-build/test/**' --test-coverage-exclude='test/**' '.test-build/test/**/*.test.js'"
+"test": "rm -rf .test-build && tsc --project tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-exclude='**/*.spec.js' --test-coverage-exclude='**/*.spec.ts' --test-coverage-exclude='**/testing/**' '.test-build/src/**/*.spec.js'"
 ```
 
-- Add `.test-build/` to `.gitignore`, and `"!test/**"`, `"!.test-build/**"` to
-  `package.patterns` in `serverless.yml`.
+- Add `.test-build/` to `.gitignore`, and `"!src/**/*.spec.*"`, `"!src/**/*.integration-spec.*"`,
+  `"!src/shared/testing/**"`, `"!.test-build/**"` to `package.patterns` in `serverless.yml`, so no test
+  is deployed.
 - Adjust `include` in `tsconfig.test.json` to the service's source folders.
 - Write, at minimum: one test per handler that invokes it with `buildApiEvent()` (real headers) and
-  asserts status code and body, and the wiring checks from `test/docs-and-system.test.ts` (every
+  asserts status code and body, and the wiring checks from `src/project-wiring.spec.ts` (every
   function points to a real handler; committed schemas match their interfaces).
 - Add the coverage thresholds (`--test-coverage-lines=90 …`) once the suite covers the service; do not
   add a gate that fails on day one.
@@ -328,6 +334,49 @@ Report what remains and why in the pull request. Do not take major-version bumps
 
 ---
 
+## 12. Local AWS resources → AWS Emulator
+
+The blueprint runs every local AWS resource in [AWS Emulator](https://github.com/aws/aws-emulator),
+AWS's own emulator, instead of one tool per service. Read `docs/local-development.md` first. This step
+is independent from the others: do it in its own pull request.
+
+1. Copy `local/aws-emulator/Dockerfile`, `docker-compose.yml`, `scripts/local/aws-emulator.js` and
+   `scripts/local/deploy-resources.js` unchanged: the Docker Compose project takes the service's
+   `package.json` name, and the image is shared between services. Add
+   `.aws-emulator/` to `.gitignore`, and `"!local/**"`, `"!.aws-emulator/**"`, `"!docker-compose.yml"`
+   to `package.patterns`.
+2. Copy the `start`, `local:*` and `test:integration` scripts from `package.json`, and add
+   `@aws-sdk/client-cloudformation` to `devDependencies`.
+3. Make sure every resource the code uses is declared under `resources:` in `serverless.yml`. A table
+   or queue that only existed in a `docker-compose.yml`, a `serverless-dynamodb-local` seed or a setup
+   script must become CloudFormation in `config/resources/`. If the real resource belongs to another
+   stack, declare it for the `local` stage only, with a CloudFormation `Condition`.
+4. Remove the old local backends and everything that points at them:
+
+   | Remove | Replace with |
+   |--------|--------------|
+   | `dynamodb-local` / `amazon/dynamodb-local` container, `serverless-dynamodb-local` | the emulator |
+   | ElasticMQ container, `serverless-offline-sqs` endpoint settings | the emulator |
+   | `serverless-s3-local`, MinIO | the emulator |
+   | `endpoint: 'http://localhost:8000'`, `region: 'localhost'`, `DynamoDBBaseModel.getConfigurations()`, `if (IS_OFFLINE)` branches | a client built with `{}` — `AWS_ENDPOINT_URL` does the rest |
+   | hard-coded local credentials in code | nothing: `npm start` provides them |
+
+   Databases that are not AWS APIs (MongoDB, PostgreSQL, Redis) stay as they are.
+5. Run `npm start`. If a resource fails to create, follow
+   `docs/local-development.md` § "When a resource is not supported".
+6. Add an integration test per AWS service the code uses, modelled on
+   `src/api/items/items.integration-spec.ts`, and add `npm run test:integration` to CI.
+
+**Check:** `npm run local:reset && npm run test:integration` passes, `npm start` serves a read and a
+write that go through each resource, and `git grep -n "localhost:8000\|localhost:9324\|IS_OFFLINE"`
+finds nothing in `src/`.
+
+Known limits to plan for: the emulator keeps data in memory only, does not enforce IAM, and did not
+deliver SNS messages to SQS subscriptions when this guide was written. A function triggered by a queue
+or a schedule is still triggered by `serverless-offline` plugins or invoked by hand.
+
+---
+
 ## Definition of done
 
 Run from a clean checkout on Node 26; all of it must pass:
@@ -337,6 +386,7 @@ rm -rf node_modules .build .serverless .test-build
 npm ci                                   # schemas up to date, no patch step
 npm run lint
 npm test
+npm run test:integration                 # needs Docker; only once step 12 is done
 npx tsc --noEmit
 npx serverless print --stage dev   > /dev/null     # and every other stage
 npx serverless package --stage dev

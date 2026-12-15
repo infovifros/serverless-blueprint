@@ -28,7 +28,7 @@
                 {"key": "limit", "value": "10", "description": "Items per page (max 100).", "disabled": true}
               ]
             },
-            "description": "Returns all items in the in-memory store. Enable the query params to test pagination."
+            "description": "Returns all items in the items table. Enable the query params to test pagination."
           },
           "response": []
         },

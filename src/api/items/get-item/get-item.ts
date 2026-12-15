@@ -1,6 +1,6 @@
 import {HandlerError, Logger} from '@vifros/aws-serverless-core';
 import {StatusCodes} from 'http-status-codes';
-import {itemStore, Item} from '../../../shared/store/in-memory.store';
+import {getItemStore, Item} from '../../../shared/store';
 import {SingleResourceResponse} from '../../../shared/interfaces/response.interface';
 import {ErrorMessages} from '../../../shared/enums/error-messages.enum';
 import {GetItemRequest} from './spec/request.interface';
@@ -14,7 +14,7 @@ const logger = new Logger();
 async function getItem(request: GetItemRequest): Promise<SingleResourceResponse<Item>> {
   logger.info('[getItem] Looking up item', {itemId: request.id});
 
-  const foundItem = itemStore.findById(request.id);
+  const foundItem = await getItemStore().findById(request.id);
 
   if (!foundItem) {
     logger.warn('[getItem] Item not found', {itemId: request.id});

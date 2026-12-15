@@ -8,10 +8,9 @@ custom:
     lambdaPort: 4001
     noTimeout: true
     noPrependStageInUrl: true
-    # Run every function in the same Node process (instead of one worker thread each) so the
-    # in-memory demo store is shared between endpoints: an item created with POST can be read with GET.
-    # Remove it once the store is replaced by a real database.
-    useInProcess: true
+
+  # Resource names, defined once and used by the resource, the IAM policy and the environment.
+  itemsTableName: ${self:service}-${self:provider.stage}-items
 
   environments:
     local: ${file(./config/env/local.yml)}
@@ -50,6 +49,16 @@ provider:
             - lambda:InvokeFunction
           Resource:
             - "arn:aws:lambda:${self:provider.region}:*:function:${self:service}-${self:provider.stage}-*"
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+            - dynamodb:BatchGetItem
+          Resource:
+            - !GetAtt ItemsTable.Arn
 
 # ─── Functions ─────────────────────────────────────────────────────────────────
 # Each file groups one domain or concern.
@@ -60,6 +69,12 @@ functions:
   - ${file(config/functions/docs.yml)}
   - ${file(config/functions/system.yml)}
 
+# ─── Resources ─────────────────────────────────────────────────────────────────
+# Plain CloudFormation, one file per kind of resource. Deployed to AWS by `serverless deploy` and to
+# the local AWS Emulator by `npm start` (scripts/local/deploy-resources.js): describe a resource once.
+resources:
+  - ${file(config/resources/dynamodb.yml)}
+
 # ─── Packaging ─────────────────────────────────────────────────────────────────
 package:
   individually: false
@@ -69,7 +84,13 @@ package:
     - "!.git/**"
     - "!docs/postman/**"
     - "!scripts/**"
-    - "!test/**"
+    # Tests live next to the source files; none of them is deployed.
+    - "!src/**/*.spec.*"
+    - "!src/**/*.integration-spec.*"
+    - "!src/shared/testing/**"
+    - "!local/**"
+    - "!.aws-emulator/**"
+    - "!docker-compose.yml"
     - "!.test-build/**"
 
 # ─── Plugins ───────────────────────────────────────────────────────────────────

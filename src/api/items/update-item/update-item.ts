@@ -1,6 +1,6 @@
 import {HandlerError, Logger} from '@vifros/aws-serverless-core';
 import {StatusCodes} from 'http-status-codes';
-import {itemStore, Item} from '../../../shared/store/in-memory.store';
+import {getItemStore, Item} from '../../../shared/store';
 import {MutationResponse} from '../../../shared/interfaces/response.interface';
 import {ErrorMessages} from '../../../shared/enums/error-messages.enum';
 import {UpdateItemRequest} from './spec/request.interface';
@@ -17,7 +17,7 @@ const logger = new Logger();
 async function updateItem(request: UpdateItemRequest): Promise<MutationResponse<Item>> {
   logger.info('[updateItem] Updating item', {itemId: request.id});
 
-  const updatedItem = itemStore.update(request.id, {
+  const updatedItem = await getItemStore().update(request.id, {
     ...(request.name !== undefined && {name: request.name}),
     ...(request.description !== undefined && {description: request.description}),
     ...(request.price !== undefined && {price: request.price}),

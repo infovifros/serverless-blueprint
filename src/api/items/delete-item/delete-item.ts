@@ -1,6 +1,6 @@
 import {HandlerError, Logger} from '@vifros/aws-serverless-core';
 import {StatusCodes} from 'http-status-codes';
-import {itemStore} from '../../../shared/store/in-memory.store';
+import {getItemStore} from '../../../shared/store';
 import {ErrorMessages} from '../../../shared/enums/error-messages.enum';
 import {DeleteItemRequest} from './spec/request.interface';
 
@@ -14,7 +14,7 @@ const logger = new Logger();
 async function deleteItem(request: DeleteItemRequest): Promise<null> {
   logger.info('[deleteItem] Deleting item', {itemId: request.id});
 
-  const wasDeleted = itemStore.delete(request.id);
+  const wasDeleted = await getItemStore().delete(request.id);
 
   if (!wasDeleted) {
     logger.warn('[deleteItem] Item not found', {itemId: request.id});
