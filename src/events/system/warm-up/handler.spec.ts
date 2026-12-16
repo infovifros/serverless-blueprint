@@ -41,6 +41,18 @@ describe('warm-up handler', () => {
     }
   });
 
+  it('pings the local functions when the service name and stage are not set', async () => {
+    vi.stubEnv('SERVICE_NAME', undefined);
+    vi.stubEnv('SERVICE_STAGE', undefined);
+    const sendMock = vi.spyOn(LambdaClient.prototype, 'send').mockImplementation(async () => ({StatusCode: 202}));
+
+    await warmUpHandler({} as never, {} as never);
+
+    const firstCommand = sendMock.mock.calls[0][0] as unknown as InvokeCommand;
+    expect(firstCommand.input.FunctionName).toMatch(/^serverless-blueprint-local-/);
+    vi.unstubAllEnvs();
+  });
+
   it('keeps going when one ping fails', async () => {
     let callCount = 0;
     const sendMock = vi.spyOn(LambdaClient.prototype, 'send').mockImplementation(async () => {

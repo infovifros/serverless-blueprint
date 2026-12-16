@@ -26,6 +26,14 @@ describe('updateItem', () => {
     expect(response.data.description).toBe('Ergonomic');
   });
 
+  it('changes every field it receives', async () => {
+    const storedItem = await itemStore.create({name: 'Chair', description: 'Ergonomic', price: 200});
+
+    const response = await updateItem({headers, id: storedItem.id, name: 'Stool', description: 'Oak', price: 90});
+
+    expect(response.data).toMatchObject({id: storedItem.id, name: 'Stool', description: 'Oak', price: 90});
+  });
+
   it('accepts a price of zero', async () => {
     const storedItem = await itemStore.create({name: 'Sticker', description: 'Promo', price: 2});
 

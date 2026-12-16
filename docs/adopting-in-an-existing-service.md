@@ -179,6 +179,12 @@ Some services carry their own copy of the base classes (`core/libs/base-handle.c
 2. In `Logger.maskSensitiveFields`, track the objects on the current path and return `'[Circular]'`
    when one repeats (see the implementation in `infovifros/aws-serverless-core`, `src/libs/logger.class.ts`).
 3. No handler class may accept or forward a `callback`.
+4. Look at what it logs: run one signed-in request locally and search the output for the token and the password
+   (`grep -cE "Bearer ey|<the password>"`). The copies we found wrote both. Mask by field name at any depth, in the
+   logs **and** in the SNS alerts.
+
+Replacing a local copy with the npm package can change error texts, headers and status codes. Do it in its own pull
+request, with the comparison of step 13.
 
 ## 6. Serverless Framework → osls 4
 
@@ -281,6 +287,11 @@ npm install -D serverless-esbuild esbuild
 4. Decorators that need `emitDecoratorMetadata` (typegoose, TypeORM, NestJS) are **not supported by esbuild**. Such a
    service stays on its current plugin.
 5. Copy the `overrides` for `archiver-utils`, `bestzip` and `readdir-glob`.
+6. Keep `concurrency`, `zipConcurrency` and `skipRebuild`. In a service with 82 functions, packaging took 9.1 GB without
+   them and 3.1 GB with them. A CI machine that runs out of memory does not say so: the job ends with "The runner has
+   received a shutdown signal", and the deploy would end the same way.
+7. Files that are read at runtime and still need a pattern: the WASM of a generated Prisma client. List the generated
+   folder, never `@prisma/client` as `external` (it ships about 160 MB).
 
 **Check:** the CloudFormation template only changes in the artifact keys and `NODE_OPTIONS`; step 9 loads every function.
 
@@ -354,7 +365,17 @@ Advisories in development tooling that have no fixed release can often be cleare
 (`glob` 14 for `typescript-json-schema`). After adding
 one, reinstall the affected package so the lockfile re-resolves, and run the full checks again.
 
-Report what remains and why in the pull request. Do not take major-version bumps as part of this work.
+An override may stop being needed after an update: remove them one at a time and run `npm audit` again.
+
+Report what remains and why in the pull request. Take a major version only when there is a reason (an advisory, a
+version without support) and step 13 shows the same answers. Known traps:
+
+| Package | What to know |
+|---|---|
+| `ajv-formats` 3 | `date-time` and `time` now require a time zone: `2020-01-01T00:00:00` is rejected. Safe only if no schema uses `format`. |
+| `firebase-admin` 14, `openai` 6 and 7 | No change for the modular API (`firebase-admin/auth`) and chat completions; they drop old Node.js versions. |
+| `yamljs` | Unmaintained: use `yaml`. |
+| ESLint 10, TypeScript 7, Vitest 5 | Move them in the blueprint first, so every service follows the same versions. |
 
 ---
 
@@ -401,6 +422,41 @@ or a schedule is still triggered by `serverless-offline` plugins or invoked by h
 
 ---
 
+## 13. Folder structure, with proof that no answer changed
+
+Optional, and always its own pull request. Move the code to `src/api`, `src/events` and `src/shared`, with
+`spec/request.interface.ts` and its schema in each endpoint.
+
+1. Move with `git mv` from a script that also rewrites the imports, in a commit that changes nothing else: reviewers see
+   renames. Update `config/functions/`, the schema and Swagger generators, the lint globs and the coverage configuration.
+2. Function names must not change: Lambda would create new functions.
+3. Regenerate the schemas and compare them with the committed ones. A different **order** inside an `enum` comes from the
+   type checker and changes the text of validation errors: keep the committed file.
+4. Compare the resolved configuration before and after, for every stage: `npx serverless print --stage dev --format json`.
+   Only handler paths may differ.
+
+**Compare the answers of both versions.** Types and unit tests do not prove that an endpoint still answers the same:
+
+1. Two worktrees, the old version and the new one, each started locally against the same emulated resources, with a
+   database created again from the same template before each run.
+2. One script that sends the same requests to both, over **every** route: no token, invalid and expired token, missing
+   fields, wrong types, unknown ids, other languages and the valid case. Save status, headers and body.
+3. Normalise ids, dates and signatures, and compare the two files and the rows left in the database. The result must be
+   0 differences.
+4. Check the run before trusting it. Every route needs at least one 2xx, and the number of 500 answers must be the
+   expected one: two versions that fail in the same way are also "identical".
+
+**Calls to third parties.** AWS Emulator only replaces AWS. Point every other address at a stand-in HTTP server that logs
+what it receives, and block the rest. `serverless-offline` runs each function in a worker thread with **its own
+environment**: a `NODE_OPTIONS=--require guard.js` set on the main process does not reach the functions. Wrap
+`worker_threads.Worker` to pass it on, and prove it with a request that has to be blocked. Addresses written as constants
+in the code are the ones that escape.
+
+A deploy of this change updates code and handler path separately, so each function can fail for a few seconds: say so in
+the pull request.
+
+---
+
 ## Definition of done
 
 Run from a clean checkout on Node 26; all of it must pass:
@@ -429,4 +485,4 @@ this guide that did not apply, and — always — that **no real deployment was 
 - Deploy anything.
 - Move to upstream Serverless Framework v4 (a different, non-open-source product).
 - Change the package manager.
-- Raise `tsconfig` `target` or take major dependency upgrades.
+- Raise `tsconfig` `target`.

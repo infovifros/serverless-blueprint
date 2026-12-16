@@ -24,6 +24,11 @@ custom:
     # The AWS SDK is bundled too, so what runs in Lambda is the version that was tested, not the one that
     # happens to be in the runtime. serverless-esbuild leaves it out unless `exclude` says otherwise.
     exclude: []
+    # Without these three, packaging keeps every build open and zips everything at once: about 80 functions need
+    # 9 GB, more than a GitHub runner has, instead of 3 GB. Watching for changes works the same.
+    concurrency: 4
+    zipConcurrency: 4
+    skipRebuild: true
     watch:
       pattern: ["src/**/*.ts"]
 

@@ -41,7 +41,8 @@ const LOCAL_STAGE = 'local';
  * not share (or stop) each other's emulator.
  */
 const COMPOSE_PROJECT = require(path.join(PROJECT_ROOT, 'package.json'))
-  .name.replace(/[^a-z0-9_-]/gi, '-')
+  .name.replace(/^@/, '') // `@scope/name`: Docker Compose refuses a project that starts with a symbol
+  .replace(/[^a-z0-9_-]/gi, '-')
   .toLowerCase();
 /** npx and docker are .cmd shims on Windows, which Node only runs through a shell. */
 const USE_SHELL = process.platform === 'win32';

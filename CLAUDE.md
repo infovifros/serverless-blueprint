@@ -239,6 +239,8 @@ Or follow the manual steps in `.claude/commands/new-endpoint.md`.
 - **Re-export types with `export type`** (`isolatedModules` enforces it), and do not use decorators that need
   `emitDecoratorMetadata`: esbuild does not support it.
 - **The AWS SDK is bundled**, so the version that runs is the one in `package-lock.json`.
+- **Keep `concurrency`, `zipConcurrency` and `skipRebuild`**: without them, packaging a service with many functions runs a CI
+  machine out of memory, and the deploy with it.
 - **Stack traces show the TypeScript source** through the source maps and `NODE_OPTIONS=--enable-source-maps` in
   `config/env/`. Set it in every deployed stage.
 
@@ -302,7 +304,7 @@ do not create one, and do not name a test `.test.ts`.
 
 They run with [Vitest](https://vitest.dev), without Docker. Import `describe`, `it`, `expect` and `vi` from `vitest`. The store is replaced by
 `src/shared/testing/in-memory-item.store.ts` through `setItemStore()`. `npm test`
-fails under 95% lines, statements and functions or 85% branches (`vitest.config.mts`). CI runs it on every pull request.
+fails under 95% of lines, statements, functions or branches (`vitest.config.mts`). CI runs it on every pull request.
 
 Every new endpoint ships with its two spec files in the same pull request:
 - **`<action>.spec.ts`** — the business logic: call the function directly; happy path, every error it throws.
@@ -341,6 +343,8 @@ approach for real secrets — never commit actual secret values.
 - **No `any` types** — use proper TypeScript types or `unknown`
 - **No `console.*`** — always use `Logger`
 - **Tests next to the file they test, named `.spec.ts`** — no `test/` folder, no `.test.ts` (see "Tests")
+- **No secret in a log message or an alert** — pass it as a field, where the logger can mask it by name, or leave it out
+- **Compare secrets and signatures in constant time** (`timingSafeEqual` of `node:crypto`), never with `===`
 - **All comments and variable names in English**
 - **Descriptive variable names** — prefer `createdItem` over `item`, `itemId` over `id`
 - Prettier + ESLint enforce formatting automatically
