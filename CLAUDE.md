@@ -344,7 +344,7 @@ approach for real secrets — never commit actual secret values.
 - **No `console.*`** — always use `Logger`
 - **Tests next to the file they test, named `.spec.ts`** — no `test/` folder, no `.test.ts` (see "Tests")
 - **No secret in a log message or an alert** — pass it as a field, where the logger can mask it by name, or leave it out
-- **Compare secrets and signatures in constant time** (`timingSafeEqual` of `node:crypto`), never with `===`
+- **Compare secrets and signatures in constant time** (`safeEqual` of `@vifros/aws-serverless-core`), never with `===`
 - **All comments and variable names in English**
 - **Descriptive variable names** — prefer `createdItem` over `item`, `itemId` over `id`
 - Prettier + ESLint enforce formatting automatically

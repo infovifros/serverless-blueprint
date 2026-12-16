@@ -126,14 +126,15 @@ for(const [location,meta] of Object.entries(lock.packages)){
 A package on that list is only a problem if the service's code (or a CommonJS dependency) `require()`s
 it. Step 9 tells you for certain.
 
-## 5. Core library `@vifros/aws-serverless-core` ≥ 1.1.4
+## 5. Core library `@vifros/aws-serverless-core` ≥ 1.1.5
 
 ```bash
-npm install @vifros/aws-serverless-core@^1.1.4
+npm install @vifros/aws-serverless-core@^1.1.5
 ```
 
 1.1.2 is the first version that runs on Lambda `nodejs26.x`; 1.1.4 adds the DynamoDB fixes the AWS
-Emulator setup of step 12 relies on.
+Emulator setup of step 12 relies on. 1.1.5 masks every credential in logs and alerts, logs the errors answered to the
+caller, and lets a `HandlerError` carry response headers.
 
 Remove any `overrides` entry that pinned `uuid` for it.
 
@@ -451,6 +452,12 @@ what it receives, and block the rest. `serverless-offline` runs each function in
 environment**: a `NODE_OPTIONS=--require guard.js` set on the main process does not reach the functions. Wrap
 `worker_threads.Worker` to pass it on, and prove it with a request that has to be blocked. Addresses written as constants
 in the code are the ones that escape.
+
+**Run what would be deployed.** `serverless-offline` takes shortcuts that Lambda does not (`IS_OFFLINE`, its own worker, no
+TLS to the database). For a service in production, also run the zips of both versions with `/var/runtime/bootstrap` of the
+Lambda images, behind a small HTTP server that speaks the Runtime API, and send them the same requests. Start the container
+with `--dns 127.0.0.1`, so nothing outside can be reached. Then compare the CloudFormation templates, and check the
+`sslmode` of the real `DATABASE_URL` against a local Postgres with TLS: `pg` verifies the certificate with `require`.
 
 A deploy of this change updates code and handler path separately, so each function can fail for a few seconds: say so in
 the pull request.
