@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {afterEach, beforeEach, describe, it} from 'node:test';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {HandlerError} from '@vifros/aws-serverless-core';
 
 import {getItemStore, setItemStore} from './index';
@@ -21,18 +20,16 @@ describe('getItemStore', () => {
 
     const itemStore = getItemStore();
 
-    assert.ok(itemStore instanceof DynamoDbItemStore);
-    assert.equal(getItemStore(), itemStore);
+    expect(itemStore).toBeInstanceOf(DynamoDbItemStore);
+    expect(getItemStore()).toBe(itemStore);
   });
 
   it('fails with a clear 500 when ITEMS_TABLE_NAME is not set', () => {
     delete process.env.ITEMS_TABLE_NAME;
 
-    assert.throws(getItemStore, (error: unknown) => {
-      assert.ok(error instanceof HandlerError);
-      assert.match(error.message, /ITEMS_TABLE_NAME is not set/);
-      assert.equal(error.statusCode, 500);
-      return true;
-    });
+    expect(getItemStore).toThrow(HandlerError);
+    expect(getItemStore).toThrow(
+      expect.objectContaining({message: expect.stringMatching(/ITEMS_TABLE_NAME is not set/), statusCode: 500}),
+    );
   });
 });

@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {after, before, describe, it} from 'node:test';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
 import {setItemStore} from '../../../shared/store';
 import {InMemoryItemStore} from '../../../shared/testing/in-memory-item.store';
@@ -14,8 +13,8 @@ describe('DELETE /v1/items/{id}', () => {
   // The handler runs against the in-memory ItemStore; items.integration-spec.ts runs it against DynamoDB.
   const itemStore = new InMemoryItemStore();
 
-  before(() => setItemStore(itemStore));
-  after(() => setItemStore(undefined));
+  beforeAll(() => setItemStore(itemStore));
+  afterAll(() => setItemStore(undefined));
 
   it('answers 204 with no body, and the item is gone', async () => {
     const createdItem = await itemStore.create(validItem);
@@ -25,10 +24,10 @@ describe('DELETE /v1/items/{id}', () => {
       deleteItemHandler,
       buildApiEvent('DELETE', `/v1/items/${createdItem.id}`, {pathParameters}),
     );
-    assert.equal(result.statusCode, 204);
-    assert.equal(result.body, null);
+    expect(result.statusCode).toBe(204);
+    expect(result.body).toBeNull();
 
-    assert.equal(await itemStore.findById(createdItem.id), undefined);
+    expect(await itemStore.findById(createdItem.id)).toBeUndefined();
   });
 
   it('answers 404 for an unknown id', async () => {
@@ -37,6 +36,6 @@ describe('DELETE /v1/items/{id}', () => {
       buildApiEvent('DELETE', `/v1/items/${UNKNOWN_ITEM_ID}`, {pathParameters: {id: UNKNOWN_ITEM_ID}}),
     );
 
-    assert.equal(result.statusCode, 404);
+    expect(result.statusCode).toBe(404);
   });
 });

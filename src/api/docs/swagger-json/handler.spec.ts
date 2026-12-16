@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {describe, it} from 'node:test';
+import {describe, expect, it} from 'vitest';
 
 import {loadFunctionDefinitions} from '../../../shared/testing/test-helpers';
 import {handler as swaggerJsonHandler} from './handler';
@@ -9,18 +8,20 @@ describe('GET /v1/swagger.json', () => {
     const response = await swaggerJsonHandler();
     const openApiSpec = JSON.parse(response.body) as {openapi: string; paths: Record<string, Record<string, unknown>>};
 
-    assert.equal(response.statusCode, 200);
-    assert.equal(response.headers['content-type'], 'application/json');
-    assert.match(openApiSpec.openapi, /^3\./);
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toBe('application/json');
+    expect(openApiSpec.openapi).toMatch(/^3\./);
 
     const httpFunctions = {...loadFunctionDefinitions('items.yml'), ...loadFunctionDefinitions('docs.yml')};
     for (const [functionName, functionDefinition] of Object.entries(httpFunctions)) {
       const httpApiEvent = functionDefinition.events?.find((functionEvent) => functionEvent.httpApi)?.httpApi;
-      assert.ok(httpApiEvent, `${functionName} has an httpApi event`);
-      assert.ok(
-        openApiSpec.paths[httpApiEvent.path]?.[httpApiEvent.method.toLowerCase()],
-        `${httpApiEvent.method.toUpperCase()} ${httpApiEvent.path} is documented — run "npm run swagger"`,
-      );
+      const {path = '', method = ''} = httpApiEvent ?? {};
+
+      expect(path, `${functionName} has an httpApi event`).not.toBe('');
+      expect(
+        openApiSpec.paths[path]?.[method.toLowerCase()],
+        `${method.toUpperCase()} ${path} is documented — run "npm run swagger"`,
+      ).toBeDefined();
     }
   });
 });

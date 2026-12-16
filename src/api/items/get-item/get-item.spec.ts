@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {after, before, describe, it} from 'node:test';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
 import {setItemStore} from '../../../shared/store';
 import {InMemoryItemStore} from '../../../shared/testing/in-memory-item.store';
@@ -14,13 +13,13 @@ describe('getItem', () => {
   // The logic runs against the in-memory implementation of ItemStore: no database involved.
   const itemStore = new InMemoryItemStore();
 
-  before(() => setItemStore(itemStore));
-  after(() => setItemStore(undefined));
+  beforeAll(() => setItemStore(itemStore));
+  afterAll(() => setItemStore(undefined));
 
   it('returns the item under data', async () => {
     const storedItem = await itemStore.create({name: 'Notebook', description: 'A5', price: 4});
 
-    assert.deepEqual(await getItem({headers, id: storedItem.id}), {data: storedItem});
+    expect(await getItem({headers, id: storedItem.id})).toStrictEqual({data: storedItem});
   });
 
   it('rejects with 404 for an unknown id', async () => {

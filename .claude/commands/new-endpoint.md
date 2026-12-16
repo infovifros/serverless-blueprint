@@ -129,4 +129,4 @@ In the endpoint's folder add (see `src/api/items/create-item/` for both):
 
 ### 11. Verify
 
-Run `npm run lint && npm test && npm run verify:lambda` (and `npm run test:integration` if the endpoint reads or writes an AWS resource). Then run `npm start` and confirm the new route appears in `http://localhost:4000/v1/swagger`.
+Run `npm run lint && npm run typecheck && npm test && npm run verify:lambda` (and `npm run test:integration` if the endpoint reads or writes an AWS resource). Then run `npm start` and confirm the new route appears in `http://localhost:4000/v1/swagger`.

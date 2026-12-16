@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {after, before, describe, it} from 'node:test';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
 import {setItemStore} from '../../../shared/store';
 import {InMemoryItemStore} from '../../../shared/testing/in-memory-item.store';
@@ -14,14 +13,14 @@ describe('deleteItem', () => {
   // The logic runs against the in-memory implementation of ItemStore: no database involved.
   const itemStore = new InMemoryItemStore();
 
-  before(() => setItemStore(itemStore));
-  after(() => setItemStore(undefined));
+  beforeAll(() => setItemStore(itemStore));
+  afterAll(() => setItemStore(undefined));
 
   it('removes the item and resolves with null', async () => {
     const storedItem = await itemStore.create({name: 'Tape', description: 'Clear', price: 3});
 
-    assert.equal(await deleteItem({headers, id: storedItem.id}), null);
-    assert.equal(await itemStore.findById(storedItem.id), undefined);
+    expect(await deleteItem({headers, id: storedItem.id})).toBeNull();
+    expect(await itemStore.findById(storedItem.id)).toBeUndefined();
   });
 
   it('rejects with 404 for an unknown id', async () => {

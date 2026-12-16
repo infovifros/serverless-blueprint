@@ -1,7 +1,7 @@
 import {DynamoDbItemStore} from './dynamodb-item.store';
 import {ItemStore} from './item.store';
 
-export {CreateItemPayload, Item, ItemStore, UpdateItemPayload} from './item.store';
+export type {CreateItemPayload, Item, ItemStore, UpdateItemPayload} from './item.store';
 
 let activeItemStore: ItemStore | undefined;
 

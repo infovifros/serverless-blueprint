@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {before, describe, it, mock} from 'node:test';
+import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {DynamoDBClient} from '@aws-sdk/client-dynamodb';
 import {DynamoDBDocumentClient, GetCommand} from '@aws-sdk/lib-dynamodb';
 
@@ -35,7 +34,7 @@ const pathFor = (itemId: string): string => `/v1/items/${itemId}`;
 async function createItemThroughApi(name: string, price = 10): Promise<Item> {
   const event = buildApiEvent('POST', '/v1/items', {body: {name, description: 'Integration test', price}});
   const {result, body} = await invoke<{data: Item}>(createItemHandler, event);
-  assert.equal(result.statusCode, 201);
+  expect(result.statusCode).toBe(201);
   return body.data;
 }
 
@@ -49,16 +48,17 @@ async function listItemsThroughApi(
 ): Promise<{data: Item[]; total: number}> {
   const event = buildApiEvent('GET', '/v1/items', queryStringParameters ? {queryStringParameters} : {});
   const {result, body} = await invoke<{data: Item[]; total: number}>(listItemsHandler, event);
-  assert.equal(result.statusCode, 200);
+  expect(result.statusCode).toBe(200);
   return body;
 }
 
 describe('items API on DynamoDB (AWS Emulator)', () => {
   silenceConsole();
 
-  before(async () => {
+  beforeAll(async () => {
     setItemStore(undefined);
-    for (const level of ['debug', 'info', 'warn', 'error'] as const) mock.method(console, level, () => undefined);
+    for (const level of ['debug', 'info', 'warn', 'error'] as const)
+      vi.spyOn(console, level).mockImplementation(() => undefined);
     // Start from an empty table, whatever an earlier run or a manual test left behind.
     for (const leftoverItem of (await listItemsThroughApi()).data) {
       await deleteItemThroughApi(leftoverItem.id);
@@ -68,32 +68,32 @@ describe('items API on DynamoDB (AWS Emulator)', () => {
   it('creates, reads, updates and deletes an item', async () => {
     const createdItem = await createItemThroughApi('Standing Desk', 349.5);
     const pathParameters = {id: createdItem.id};
-    assert.match(createdItem.id, UUID_PATTERN);
-    assert.equal(createdItem.price, 349.5);
-    assert.equal(createdItem.createdAt, createdItem.updatedAt);
+    expect(createdItem.id).toMatch(UUID_PATTERN);
+    expect(createdItem.price).toBe(349.5);
+    expect(createdItem.createdAt).toBe(createdItem.updatedAt);
 
     const read = await invoke<{data: Item}>(
       getItemHandler,
       buildApiEvent('GET', pathFor(createdItem.id), {pathParameters}),
     );
-    assert.equal(read.result.statusCode, 200);
-    assert.deepEqual(read.body.data, createdItem);
+    expect(read.result.statusCode).toBe(200);
+    expect(read.body.data).toStrictEqual(createdItem);
 
     const updated = await invoke<{data: Item}>(
       updateItemHandler,
       buildApiEvent('PUT', pathFor(createdItem.id), {pathParameters, body: {price: 299}}),
     );
-    assert.equal(updated.result.statusCode, 200);
-    assert.equal(updated.body.data.price, 299);
-    assert.equal(updated.body.data.name, 'Standing Desk');
-    assert.equal(updated.body.data.createdAt, createdItem.createdAt);
-    assert.ok(updated.body.data.updatedAt >= createdItem.updatedAt);
+    expect(updated.result.statusCode).toBe(200);
+    expect(updated.body.data.price).toBe(299);
+    expect(updated.body.data.name).toBe('Standing Desk');
+    expect(updated.body.data.createdAt).toBe(createdItem.createdAt);
+    expect(updated.body.data.updatedAt >= createdItem.updatedAt).toBe(true);
 
-    assert.equal(await deleteItemThroughApi(createdItem.id), 204);
+    expect(await deleteItemThroughApi(createdItem.id)).toBe(204);
 
     const afterDelete = await invoke(getItemHandler, buildApiEvent('GET', pathFor(createdItem.id), {pathParameters}));
-    assert.equal(afterDelete.result.statusCode, 404);
-    assert.equal(await deleteItemThroughApi(createdItem.id), 404);
+    expect(afterDelete.result.statusCode).toBe(404);
+    expect(await deleteItemThroughApi(createdItem.id)).toBe(404);
   });
 
   it('stores the item under the documented key, and keeps the key out of the response', async () => {
@@ -104,9 +104,16 @@ describe('items API on DynamoDB (AWS Emulator)', () => {
       new GetCommand({TableName: tableName, Key: {PK: 'ITEM', SK: `ITEM#${createdItem.id}`}}),
     );
 
-    assert.equal(storedRecord?.entityType, 'Item');
-    assert.equal(storedRecord?.name, 'Keyed');
-    assert.deepEqual(Object.keys(createdItem).sort(), ['createdAt', 'description', 'id', 'name', 'price', 'updatedAt']);
+    expect(storedRecord?.entityType).toBe('Item');
+    expect(storedRecord?.name).toBe('Keyed');
+    expect(Object.keys(createdItem).sort()).toStrictEqual([
+      'createdAt',
+      'description',
+      'id',
+      'name',
+      'price',
+      'updatedAt',
+    ]);
     await deleteItemThroughApi(createdItem.id);
   });
 
@@ -118,12 +125,12 @@ describe('items API on DynamoDB (AWS Emulator)', () => {
     }
 
     const fullList = await listItemsThroughApi();
-    assert.equal(fullList.total, 3);
-    assert.deepEqual(fullList.data, createdItems);
+    expect(fullList.total).toBe(3);
+    expect(fullList.data).toStrictEqual(createdItems);
 
     const secondPage = await listItemsThroughApi({page: '2', limit: '2'});
-    assert.equal(secondPage.total, 3);
-    assert.deepEqual(secondPage.data, [createdItems[2]]);
+    expect(secondPage.total).toBe(3);
+    expect(secondPage.data).toStrictEqual([createdItems[2]]);
 
     for (const createdItem of createdItems) await deleteItemThroughApi(createdItem.id);
   });
@@ -136,8 +143,8 @@ describe('items API on DynamoDB (AWS Emulator)', () => {
       buildApiEvent('PUT', pathFor(UNKNOWN_ITEM_ID), {pathParameters, body: {price: 1}}),
     );
 
-    assert.equal(result.statusCode, 404);
-    assert.equal((await listItemsThroughApi()).total, 0);
+    expect(result.statusCode).toBe(404);
+    expect((await listItemsThroughApi()).total).toBe(0);
   });
 
   it('rejects an invalid body before anything is written', async () => {
@@ -146,7 +153,7 @@ describe('items API on DynamoDB (AWS Emulator)', () => {
       buildApiEvent('POST', '/v1/items', {body: {name: 'No price', description: 'x'}}),
     );
 
-    assert.equal(result.statusCode, 409);
-    assert.equal((await listItemsThroughApi()).total, 0);
+    expect(result.statusCode).toBe(409);
+    expect((await listItemsThroughApi()).total).toBe(0);
   });
 });

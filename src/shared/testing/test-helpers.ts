@@ -1,7 +1,6 @@
-import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
 import path from 'node:path';
-import {afterEach, beforeEach, mock} from 'node:test';
+import {afterEach, beforeEach, expect, vi} from 'vitest';
 import {HandlerError} from '@vifros/aws-serverless-core';
 import {parse as parseYaml} from 'yaml';
 
@@ -22,12 +21,12 @@ type LambdaEntryPoint = (event: Record<string, unknown>, context: unknown) => Pr
 export function silenceConsole(): void {
   beforeEach(() => {
     for (const level of ['debug', 'info', 'warn', 'error'] as const) {
-      mock.method(console, level, () => undefined);
+      vi.spyOn(console, level).mockImplementation(() => undefined);
     }
   });
 
   afterEach(() => {
-    mock.restoreAll();
+    vi.restoreAllMocks();
   });
 }
 
@@ -73,16 +72,15 @@ export const UNKNOWN_ITEM_ID = '00000000-0000-4000-8000-000000000000';
 
 /** Asserts that a promise rejects with the 404 the items API uses, without raising an SNS alert. */
 export async function assertItemNotFound(operation: Promise<unknown>): Promise<void> {
-  await assert.rejects(operation, (error: unknown) => {
-    assert.ok(error instanceof HandlerError);
-    assert.equal(error.message, 'Item not found');
-    assert.equal(error.statusCode, 404);
-    assert.equal(error.alertFlag, false);
-    return true;
-  });
+  const error = await operation.then(
+    () => undefined,
+    (rejection: unknown) => rejection,
+  );
+  expect(error).toBeInstanceOf(HandlerError);
+  expect(error).toMatchObject({message: 'Item not found', statusCode: 404, alertFlag: false});
 }
 
-/** The repository root: the closest folder above the compiled tests that holds `package.json`. */
+/** The repository root: the closest folder above this one that holds `package.json`. */
 function findProjectRoot(): string {
   let folder = __dirname;
   while (!existsSync(path.join(folder, 'package.json'))) {
