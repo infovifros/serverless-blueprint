@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {after, before, describe, it} from 'node:test';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
 import {Item, setItemStore} from '../../../shared/store';
 import {InMemoryItemStore} from '../../../shared/testing/in-memory-item.store';
@@ -14,8 +13,8 @@ describe('GET /v1/items', () => {
   // The handler runs against the in-memory ItemStore; items.integration-spec.ts runs it against DynamoDB.
   const itemStore = new InMemoryItemStore();
 
-  before(() => setItemStore(itemStore));
-  after(() => setItemStore(undefined));
+  beforeAll(() => setItemStore(itemStore));
+  afterAll(() => setItemStore(undefined));
 
   it('lists the items with their total', async () => {
     const createdItem = await itemStore.create(validItem);
@@ -25,9 +24,9 @@ describe('GET /v1/items', () => {
       buildApiEvent('GET', '/v1/items'),
     );
 
-    assert.equal(result.statusCode, 200);
-    assert.equal(body.total, body.data.length);
-    assert.ok(body.data.some((listedItem) => listedItem.id === createdItem.id));
+    expect(result.statusCode).toBe(200);
+    expect(body.total).toBe(body.data.length);
+    expect(body.data.some((listedItem) => listedItem.id === createdItem.id)).toBe(true);
   });
 
   it('paginates with page and limit from the query string', async () => {
@@ -38,7 +37,7 @@ describe('GET /v1/items', () => {
       buildApiEvent('GET', '/v1/items', {queryStringParameters: {page: '1', limit: '2'}}),
     );
 
-    assert.equal(body.data.length, 2);
-    assert.ok(body.total >= 3);
+    expect(body.data).toHaveLength(2);
+    expect(body.total).toBeGreaterThanOrEqual(3);
   });
 });

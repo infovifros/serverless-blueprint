@@ -95,7 +95,8 @@ export async function handler(event: ScheduledEvent, _context: Context): Promise
 
 ## 4. No ESM-only dependency loaded with `require()`
 
-The service compiles to CommonJS. The Lambda runtime rejects `require()` of an ES module
+**With esbuild (step 8b) this only concerns the packages listed as `external`**: the bundled ones become CommonJS.
+Without a bundler the service compiles to CommonJS. The Lambda runtime rejects `require()` of an ES module
 (`ERR_REQUIRE_ESM`), while plain Node 22+/26 and `serverless-offline` accept it — so this only shows
 up after a deploy, or in step 9.
 
@@ -200,7 +201,7 @@ Serverless Framework v3 — it is **not** upstream Serverless v4. Its full list 
 | Invalid configuration is now an error | `configValidationMode` defaults to `error`. Run `npx serverless print --stage <stage>` and fix each property it names. Do not lower the mode. |
 | `package.include` / `package.exclude` | Removed. Move the entries into `package.patterns`: an `include` entry as is, an `exclude` entry prefixed with `!`. Put former `include` entries first. |
 | Plugins that call `provider.request()` / `provider.sdk` | Those AWS SDK v2 surfaces are gone (`AWS_SDK_V2_SURFACE_REMOVED`). Find them: `grep -rn "provider.request\|provider.sdk" node_modules/<plugin>`. Upgrade the plugin (`serverless-plugin-split-stacks` ≥ 1.15.0 is fixed). |
-| A plugin declares `serverless@2 \|\| 3` as peer | npm warns but the plugin may well work (`serverless-plugin-typescript` does). Tell npm with an override: `"overrides": {"<plugin>": {"serverless": "$serverless"}}`. |
+| A plugin declares `serverless@2 \|\| 3` as peer | npm warns but the plugin may well work (`serverless-plugin-typescript` did). Tell npm with an override: `"overrides": {"<plugin>": {"serverless": "$serverless"}}`. |
 | A plugin depends on `serverless-offline@13` | It drags a second `serverless-offline` and upstream `serverless` 3 back into `node_modules` (`serverless-s3-local` 0.8.5 does). Override it: `"overrides": {"<plugin>": {"serverless-offline": "$serverless-offline"}}`, then `npm uninstall <plugin> && npm install -D <plugin>` so the lockfile re-resolves. |
 | AWS credentials | Resolved the AWS CLI way: `~/.aws/config` is always read, SSO profiles work, `mfa_serial` and `role_arn` are honoured. A profile with static keys **and** a `role_arn` section now assumes the role. CI with environment credentials is unaffected. |
 | Node.js | osls 4 needs Node ≥ 20.19. A deploy step that runs inside `serverless/github-action` (Node 18) cannot run it — see step 8. |
@@ -261,6 +262,28 @@ the only patch, remove `patch-package` from `devDependencies` and from `postinst
   Keep the existing AWS credentials step (OIDC role or keys) exactly as it is. Do not trigger a deploy
   to test this; say in the pull request that the deploy workflow changed and is untested.
 
+## 8b. Bundle with esbuild
+
+Replaces `serverless-plugin-typescript`, which puts all of `node_modules` in one zip. In this blueprint each function went from
+17 MB unzipped to 3 MB.
+
+```bash
+npm uninstall serverless-plugin-typescript
+npm install -D serverless-esbuild esbuild
+```
+
+1. In `serverless.yml`: replace the plugin (keep it before `serverless-offline`), copy `custom.esbuild`, set
+   `package.individually: true`, and empty `package.patterns`.
+2. Find what a bundle cannot see, and list it under `package.patterns` or turn it into an `import`:
+   `grep -rnE "readFile|__dirname|require\\(" --include=*.ts src`.
+3. In `tsconfig.json` set `isolatedModules` and `noEmit`, and fix what `npx tsc --noEmit` reports. Add the `typecheck` script
+   and run it in CI: esbuild does not check types.
+4. Decorators that need `emitDecoratorMetadata` (typegoose, TypeORM, NestJS) are **not supported by esbuild**. Such a
+   service stays on its current plugin.
+5. Copy the `overrides` for `archiver-utils`, `bestzip` and `readdir-glob`.
+
+**Check:** the CloudFormation template only changes in the artifact keys and `NODE_OPTIONS`; step 9 loads every function.
+
 ## 9. Verify on the real Lambda runtime (no deploy)
 
 Copy from the blueprint: `scripts/verify-lambda-runtime.sh` and `scripts/verify-lambda-runtime.js`, and
@@ -270,9 +293,9 @@ add the script `"verify:lambda": "bash scripts/verify-lambda-runtime.sh"`.
 npm run verify:lambda          # stage dev; needs Docker
 ```
 
-It packages the service as a deploy would, unpacks the zip into `public.ecr.aws/lambda/nodejs:26` and
+It packages every function as a deploy would (it needs `package.individually: true`), unpacks the zips into `public.ecr.aws/lambda/nodejs:26` and
 loads every handler with the same module rules as Lambda. It must end with
-`N of N handlers load`. Each `FAIL` names the handler and the cause:
+`N of N functions load`. Each `FAIL` names the handler and the cause:
 
 | Message | Cause | Go to |
 |---|---|---|
@@ -286,7 +309,7 @@ loads every handler with the same module rules as Lambda. It must end with
 To invoke one handler through the real runtime interface:
 
 ```bash
-mkdir -p /tmp/pkg && unzip -qo .serverless/<service>.zip -d /tmp/pkg
+mkdir -p /tmp/pkg && unzip -qo .serverless/<function>.zip -d /tmp/pkg
 docker run -d --name ric -p 9000:8080 -v /tmp/pkg:/var/task:ro public.ecr.aws/lambda/nodejs:26 path/to/handler.handler
 curl -s -XPOST localhost:9000/2015-03-31/functions/function/invocations -d '{"headers":{"host":"x"}}'
 docker rm -f ric
@@ -294,27 +317,28 @@ docker rm -f ric
 
 ## 10. Unit tests
 
-If the service has no tests, set them up the way the blueprint does (Node's built-in runner, no new
-dependencies). Copy from the blueprint: `tsconfig.test.json` and `src/shared/testing/test-helpers.ts`. Tests live next
-to the file they test and are named `.spec.ts` (`handler.ts` → `handler.spec.ts`); there is no `test/`
-folder. Then:
+Use Vitest, as the blueprint does. Copy `vitest.config.mts`, `vitest.integration.config.mts` and
+`src/shared/testing/test-helpers.ts`, and adjust the source folders. Tests live next to the file they test and are named
+`.spec.ts` (`handler.ts` → `handler.spec.ts`); there is no `test/` folder.
+
+```bash
+npm install -D vitest @vitest/coverage-v8
+```
 
 ```jsonc
 // package.json
-"test": "rm -rf .test-build && tsc --project tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-exclude='**/*.spec.js' --test-coverage-exclude='**/*.spec.ts' --test-coverage-exclude='**/testing/**' '.test-build/src/**/*.spec.js'"
+"typecheck": "tsc --noEmit",
+"test": "vitest run --coverage",
+"test:watch": "vitest"
 ```
 
-- Add `.test-build/` to `.gitignore`, and `"!src/**/*.spec.*"`, `"!src/**/*.integration-spec.*"`,
-  `"!src/shared/testing/**"`, `"!.test-build/**"` to `package.patterns` in `serverless.yml`, so no test
-  is deployed.
-- Adjust `include` in `tsconfig.test.json` to the service's source folders.
+- Add `coverage/` to `.gitignore`.
 - Write, at minimum: one test per handler that invokes it with `buildApiEvent()` (real headers) and
   asserts status code and body, and the wiring checks from `src/project-wiring.spec.ts` (every
   function points to a real handler; committed schemas match their interfaces).
-- Add the coverage thresholds (`--test-coverage-lines=90 …`) once the suite covers the service; do not
-  add a gate that fails on day one.
+- Set the coverage thresholds once the suite covers the service; do not add a gate that fails on day one.
 
-If the service already has a test suite (mocha, jest), keep it. On Node 26, `mocha` 10 fails to start
+If the service already has a test suite (mocha, jest), keep it until moving it is its own piece of work. On Node 26, `mocha` 10 fails to start
 (`yargs` is loaded as an ES module): move to `mocha@^11`.
 
 ## 11. Dependencies and audit
@@ -327,7 +351,7 @@ npm audit --omit=dev  # production: aim for 0
 
 Advisories in development tooling that have no fixed release can often be cleared with a scoped
 `overrides` entry instead of waiting: see the `overrides` block in the blueprint's `package.json`
-(`globby` 11 for `serverless-plugin-typescript`, `glob` 14 for `typescript-json-schema`). After adding
+(`glob` 14 for `typescript-json-schema`). After adding
 one, reinstall the affected package so the lockfile re-resolves, and run the full checks again.
 
 Report what remains and why in the pull request. Do not take major-version bumps as part of this work.
@@ -343,8 +367,8 @@ is independent from the others: do it in its own pull request.
 1. Copy `local/aws-emulator/Dockerfile`, `docker-compose.yml`, `scripts/local/aws-emulator.js` and
    `scripts/local/deploy-resources.js` unchanged: the Docker Compose project takes the service's
    `package.json` name, and the image is shared between services. Add
-   `.aws-emulator/` to `.gitignore`, and `"!local/**"`, `"!.aws-emulator/**"`, `"!docker-compose.yml"`
-   to `package.patterns`.
+   `.aws-emulator/` to `.gitignore`. If the service does not bundle with esbuild, also exclude `local/**`,
+   `.aws-emulator/**` and `docker-compose.yml` in `package.patterns`.
 2. Copy the `start`, `local:*` and `test:integration` scripts from `package.json`, and add
    `@aws-sdk/client-cloudformation` to `devDependencies`.
 3. Make sure every resource the code uses is declared under `resources:` in `serverless.yml`. A table
@@ -382,15 +406,15 @@ or a schedule is still triggered by `serverless-offline` plugins or invoked by h
 Run from a clean checkout on Node 26; all of it must pass:
 
 ```bash
-rm -rf node_modules .build .serverless .test-build
+rm -rf node_modules .serverless .esbuild coverage
 npm ci                                   # schemas up to date, no patch step
 npm run lint
+npm run typecheck
 npm test
 npm run test:integration                 # needs Docker; only once step 12 is done
-npx tsc --noEmit
 npx serverless print --stage dev   > /dev/null     # and every other stage
 npx serverless package --stage dev
-npm run verify:lambda                    # N of N handlers load
+npm run verify:lambda                    # N of N functions load
 npm audit --omit=dev
 ```
 

@@ -3,6 +3,7 @@ node_modules/
 
 # Build output
 .build/
+.esbuild/
 dist/
 
 # Serverless Framework
@@ -26,8 +27,8 @@ Thumbs.db
 *.log
 npm-debug.log*
 
-# Compiled unit tests
-.test-build/
+# Test coverage report
+coverage/
 
 # AWS Emulator: certificate and settings of the current local run
 .aws-emulator/

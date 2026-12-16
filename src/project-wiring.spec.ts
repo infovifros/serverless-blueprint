@@ -1,8 +1,7 @@
-import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
 import path from 'node:path';
-import {describe, it} from 'node:test';
+import {describe, expect, it} from 'vitest';
 
 import {PROJECT_ROOT, loadFunctionDefinitions, readProjectFile} from './shared/testing/test-helpers';
 
@@ -21,8 +20,10 @@ describe('project configuration', () => {
     for (const [functionName, functionDefinition] of Object.entries(allFunctions)) {
       const [modulePath, exportName] = functionDefinition.handler.split(/\.(?=[^.]+$)/);
 
-      assert.equal(exportName, 'handler', `${functionName} exports "handler"`);
-      assert.ok(existsSync(path.join(PROJECT_ROOT, `${modulePath}.ts`)), `${modulePath}.ts exists (${functionName})`);
+      expect(exportName, `${functionName} exports "handler"`).toBe('handler');
+      expect(existsSync(path.join(PROJECT_ROOT, `${modulePath}.ts`)), `${modulePath}.ts exists (${functionName})`).toBe(
+        true,
+      );
     }
   });
 
@@ -30,18 +31,17 @@ describe('project configuration', () => {
     const schemaEntries = [
       ...readProjectFile('scripts/schema-generator.sh').matchAll(/^\s*"(src\/[^":]+):[^":]+:(src\/[^"]+)"/gm),
     ];
-    assert.ok(schemaEntries.length >= 2, 'schema-generator.sh lists the schemas');
+    expect(schemaEntries.length, 'schema-generator.sh lists the schemas').toBeGreaterThanOrEqual(2);
 
     for (const [, interfacePath, schemaPath] of schemaEntries) {
       const interfaceHash = createHash('md5')
         .update(readFileSync(path.join(PROJECT_ROOT, interfacePath)))
         .digest('hex');
 
-      assert.equal(
+      expect(
         readProjectFile(`${schemaPath}.md5`).trim(),
-        interfaceHash,
         `${schemaPath} is stale — run "npm run schema" and commit the schema and its .md5`,
-      );
+      ).toBe(interfaceHash);
     }
   });
 
@@ -55,11 +55,10 @@ describe('project configuration', () => {
         properties: {headers?: {additionalProperties?: unknown}};
       };
 
-      assert.notEqual(
+      expect(
         requestSchema.properties.headers?.additionalProperties,
-        false,
         `${schemaPath} would reject host, user-agent and every other ordinary header`,
-      );
+      ).not.toBe(false);
     }
   });
 });

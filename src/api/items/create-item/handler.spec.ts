@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {after, before, describe, it} from 'node:test';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
 import {Item, setItemStore} from '../../../shared/store';
 import {InMemoryItemStore} from '../../../shared/testing/in-memory-item.store';
@@ -14,8 +13,8 @@ describe('POST /v1/items', () => {
   // The handler runs against the in-memory ItemStore; items.integration-spec.ts runs it against DynamoDB.
   const itemStore = new InMemoryItemStore();
 
-  before(() => setItemStore(itemStore));
-  after(() => setItemStore(undefined));
+  beforeAll(() => setItemStore(itemStore));
+  afterAll(() => setItemStore(undefined));
 
   it('creates the item and answers 201, with the headers a real client sends', async () => {
     const {result, body} = await invoke<{data: Item}>(
@@ -23,11 +22,11 @@ describe('POST /v1/items', () => {
       buildApiEvent('POST', '/v1/items', {body: validItem}),
     );
 
-    assert.equal(result.statusCode, 201);
-    assert.equal(result.headers?.['content-type'], 'application/json');
-    assert.match(body.data.id, UUID_PATTERN);
-    assert.equal(body.data.name, validItem.name);
-    assert.equal(body.data.price, validItem.price);
+    expect(result.statusCode).toBe(201);
+    expect(result.headers?.['content-type']).toBe('application/json');
+    expect(body.data.id).toMatch(UUID_PATTERN);
+    expect(body.data.name).toBe(validItem.name);
+    expect(body.data.price).toBe(validItem.price);
   });
 
   const invalidBodies: [string, unknown, RegExp][] = [
@@ -47,21 +46,21 @@ describe('POST /v1/items', () => {
         buildApiEvent('POST', '/v1/items', {body: invalidBody}),
       );
 
-      assert.equal(result.statusCode, 409);
-      assert.match(body, /^Schema Validation Errors /);
-      assert.match(body, expectedError);
+      expect(result.statusCode).toBe(409);
+      expect(body).toMatch(/^Schema Validation Errors /);
+      expect(body).toMatch(expectedError);
     });
   }
 
   it('answers 409 when there is no body at all', async () => {
     const {result} = await invoke(createItemHandler, buildApiEvent('POST', '/v1/items'));
 
-    assert.equal(result.statusCode, 409);
+    expect(result.statusCode).toBe(409);
   });
 
   it('answers the keep-warm ping without touching the store', async () => {
     const {result} = await invoke(createItemHandler, {headers: {'X-KEEP-LAMBDA-WARN': 'BBBBBBBBBBBPPPP000'}});
 
-    assert.deepEqual(result, {statusCode: 200, body: ''});
+    expect(result).toStrictEqual({statusCode: 200, body: ''});
   });
 });

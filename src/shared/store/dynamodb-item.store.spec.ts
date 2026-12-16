@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {describe, it} from 'node:test';
+import {describe, expect, it} from 'vitest';
 import {DynamoDBDocumentClient} from '@aws-sdk/lib-dynamodb';
 import {DynamoDBBaseModel} from '@vifros/aws-serverless-core';
 
@@ -92,13 +91,13 @@ describe('DynamoDbItemStore', () => {
 
     const createdItem = await store.create({name: 'Webcam', description: '1080p', price: 59});
 
-    assert.match(createdItem.id, UUID_PATTERN);
+    expect(createdItem.id).toMatch(UUID_PATTERN);
     const putCommand = client.sent.find((command) => command.name === 'PutCommand');
-    assert.equal(putCommand?.input.TableName, 'items-table');
-    assert.equal(putCommand?.input.ConditionExpression, 'attribute_not_exists(PK)');
-    assert.equal(putCommand?.input.Item?.PK, 'ITEM');
-    assert.equal(putCommand?.input.Item?.SK, `ITEM#${createdItem.id}`);
-    assert.equal(putCommand?.input.Item?.entityType, 'Item');
+    expect(putCommand?.input.TableName).toBe('items-table');
+    expect(putCommand?.input.ConditionExpression).toBe('attribute_not_exists(PK)');
+    expect(putCommand?.input.Item?.PK).toBe('ITEM');
+    expect(putCommand?.input.Item?.SK).toBe(`ITEM#${createdItem.id}`);
+    expect(putCommand?.input.Item?.entityType).toBe('Item');
   });
 
   it('returns only the API fields: the table attributes never leave the store', async () => {
@@ -106,20 +105,27 @@ describe('DynamoDbItemStore', () => {
 
     const createdItem = await store.create({name: 'Webcam', description: '1080p', price: 59});
 
-    assert.deepEqual(Object.keys(createdItem).sort(), ['createdAt', 'description', 'id', 'name', 'price', 'updatedAt']);
-    assert.equal(createdItem.createdAt, createdItem.updatedAt);
-    assert.ok(!Number.isNaN(Date.parse(createdItem.createdAt)));
-    assert.deepEqual(await store.findById(createdItem.id), createdItem);
+    expect(Object.keys(createdItem).sort()).toStrictEqual([
+      'createdAt',
+      'description',
+      'id',
+      'name',
+      'price',
+      'updatedAt',
+    ]);
+    expect(createdItem.createdAt).toBe(createdItem.updatedAt);
+    expect(Date.parse(createdItem.createdAt)).not.toBeNaN();
+    expect(await store.findById(createdItem.id)).toStrictEqual(createdItem);
   });
 
   it('reads an item consistently, and returns undefined for an unknown id', async () => {
     const {store, client} = buildStore();
 
-    assert.equal(await store.findById(UNKNOWN_ITEM_ID), undefined);
+    expect(await store.findById(UNKNOWN_ITEM_ID)).toBeUndefined();
 
     const getCommand = client.sent.find((command) => command.name === 'GetCommand');
-    assert.deepEqual(getCommand?.input.Key, {PK: 'ITEM', SK: `ITEM#${UNKNOWN_ITEM_ID}`});
-    assert.equal(getCommand?.input.ConsistentRead, true);
+    expect(getCommand?.input.Key).toStrictEqual({PK: 'ITEM', SK: `ITEM#${UNKNOWN_ITEM_ID}`});
+    expect(getCommand?.input.ConsistentRead).toBe(true);
   });
 
   it('lists every item oldest first', async () => {
@@ -130,11 +136,11 @@ describe('DynamoDbItemStore', () => {
     await pause(5);
     const thirdItem = await store.create({name: 'Third', description: 'three', price: 3});
 
-    assert.deepEqual(await store.findAll(), [firstItem, secondItem, thirdItem]);
+    expect(await store.findAll()).toStrictEqual([firstItem, secondItem, thirdItem]);
 
     // The key condition uses #name placeholders, safe from DynamoDB reserved words.
     const queryCommand = client.sent.find((command) => command.name === 'QueryCommand');
-    assert.deepEqual(queryCommand?.input.ExpressionAttributeNames, {'#partitionKey': 'PK', '#sortKey': 'SK'});
+    expect(queryCommand?.input.ExpressionAttributeNames).toStrictEqual({'#partitionKey': 'PK', '#sortKey': 'SK'});
   });
 
   it('updates only the given fields, keeps id and createdAt, and moves updatedAt', async () => {
@@ -144,23 +150,22 @@ describe('DynamoDbItemStore', () => {
 
     const updatedItem = await store.update(createdItem.id, {price: 30});
 
-    assert.ok(updatedItem);
-    assert.equal(updatedItem.price, 30);
-    assert.equal(updatedItem.name, 'Mouse');
-    assert.equal(updatedItem.description, 'Wireless');
-    assert.equal(updatedItem.id, createdItem.id);
-    assert.equal(updatedItem.createdAt, createdItem.createdAt);
-    assert.ok(updatedItem.updatedAt > createdItem.updatedAt);
+    expect(updatedItem?.price).toBe(30);
+    expect(updatedItem?.name).toBe('Mouse');
+    expect(updatedItem?.description).toBe('Wireless');
+    expect(updatedItem?.id).toBe(createdItem.id);
+    expect(updatedItem?.createdAt).toBe(createdItem.createdAt);
+    expect(Date.parse(updatedItem?.updatedAt ?? '')).toBeGreaterThan(Date.parse(createdItem.updatedAt));
   });
 
   it('does not create an item when updating an unknown id', async () => {
     const {store, client} = buildStore();
 
-    assert.equal(await store.update(UNKNOWN_ITEM_ID, {price: 1}), undefined);
+    expect(await store.update(UNKNOWN_ITEM_ID, {price: 1})).toBeUndefined();
 
     const updateCommand = client.sent.find((command) => command.name === 'UpdateCommand');
-    assert.equal(updateCommand?.input.ConditionExpression, 'attribute_exists(PK)');
-    assert.equal(client.records.size, 0);
+    expect(updateCommand?.input.ConditionExpression).toBe('attribute_exists(PK)');
+    expect(client.records.size).toBe(0);
   });
 
   it('lets an unexpected DynamoDB error through instead of reporting "not found"', async () => {
@@ -169,16 +174,16 @@ describe('DynamoDbItemStore', () => {
       throw Object.assign(new Error('Rate exceeded'), {name: 'ProvisionedThroughputExceededException'});
     };
 
-    await assert.rejects(store.update(UNKNOWN_ITEM_ID, {price: 1}), /Rate exceeded/);
+    await expect(store.update(UNKNOWN_ITEM_ID, {price: 1})).rejects.toThrow(/Rate exceeded/);
   });
 
   it('deletes an item for good, once, and reports whether it existed', async () => {
     const {store, client} = buildStore();
     const createdItem = await store.create({name: 'Cable', description: 'USB-C', price: 9});
 
-    assert.equal(await store.delete(createdItem.id), true);
-    assert.equal(client.records.size, 0);
-    assert.equal(await store.findById(createdItem.id), undefined);
-    assert.equal(await store.delete(createdItem.id), false);
+    expect(await store.delete(createdItem.id)).toBe(true);
+    expect(client.records.size).toBe(0);
+    expect(await store.findById(createdItem.id)).toBeUndefined();
+    expect(await store.delete(createdItem.id)).toBe(false);
   });
 });

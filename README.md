@@ -132,7 +132,9 @@ serverless-blueprint/
 | `npm run local:update` | Rebuild the emulator image with the newest build, then reset |
 | `npm run local:resources` | Create or update the resources of `serverless.yml` in the emulator |
 | `npm run local:exec -- <command>` | Run a command against the emulator, e.g. `aws dynamodb list-tables` |
-| `npm test` | Run the unit tests with a coverage gate (no Docker needed) |
+| `npm run typecheck` | Type-check the project (the bundler and the test runner do not) |
+| `npm test` | Run the unit tests (Vitest) with a coverage gate, no Docker needed |
+| `npm run test:watch` | Unit tests in watch mode |
 | `npm run test:integration` | Run the integration tests against the emulator |
 | `npm run verify:lambda` | Load every handler in the real Lambda Node.js image, without deploying (needs Docker) |
 | `npm run lint` | ESLint across all source files |
@@ -160,7 +162,7 @@ serverless-blueprint/
 
 6. Run `npm run schema && npm run swagger` to regenerate the schemas and the OpenAPI spec
 
-7. Add `<action>.spec.ts` and `handler.spec.ts` next to the files they test, and run `npm run lint && npm test`
+7. Add `<action>.spec.ts` and `handler.spec.ts` next to the files they test, and run `npm run lint && npm run typecheck && npm test`
 
 Or just use `/project:new-endpoint` in Claude Code — it does all of this automatically.
 

@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {after, before, describe, it} from 'node:test';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
 import {Item, setItemStore} from '../../../shared/store';
 import {InMemoryItemStore} from '../../../shared/testing/in-memory-item.store';
@@ -14,8 +13,8 @@ describe('GET /v1/items/{id}', () => {
   // The handler runs against the in-memory ItemStore; items.integration-spec.ts runs it against DynamoDB.
   const itemStore = new InMemoryItemStore();
 
-  before(() => setItemStore(itemStore));
-  after(() => setItemStore(undefined));
+  beforeAll(() => setItemStore(itemStore));
+  afterAll(() => setItemStore(undefined));
 
   it('returns the item', async () => {
     const createdItem = await itemStore.create(validItem);
@@ -25,8 +24,8 @@ describe('GET /v1/items/{id}', () => {
       buildApiEvent('GET', `/v1/items/${createdItem.id}`, {pathParameters: {id: createdItem.id}}),
     );
 
-    assert.equal(result.statusCode, 200);
-    assert.deepEqual(body.data, createdItem);
+    expect(result.statusCode).toBe(200);
+    expect(body.data).toStrictEqual(createdItem);
   });
 
   it('answers 404 for an unknown id', async () => {
@@ -35,7 +34,7 @@ describe('GET /v1/items/{id}', () => {
       buildApiEvent('GET', `/v1/items/${UNKNOWN_ITEM_ID}`, {pathParameters: {id: UNKNOWN_ITEM_ID}}),
     );
 
-    assert.equal(result.statusCode, 404);
-    assert.equal(body, 'Item not found');
+    expect(result.statusCode).toBe(404);
+    expect(body).toBe('Item not found');
   });
 });

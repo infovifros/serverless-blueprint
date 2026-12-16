@@ -10,6 +10,8 @@ matches project conventions exactly.
 
 - **Runtime**: Node.js 26 (Lambda `nodejs26.x`), TypeScript 5, strict mode
 - **Framework**: osls 4.x (maintained MIT fork of the Serverless Framework, installed as `serverless`) + `serverless-offline`
+- **Bundling**: esbuild (`serverless-esbuild`), one package per function; types are checked by `npm run typecheck`
+- **Tests**: Vitest
 - **Handler base**: `@vifros/aws-serverless-core` — `APIHandler`, `HandlerResponse`, `HandlerError`, `Logger`
 - **Validation**: AJV via JSON Schema (auto-generated from TypeScript interfaces by `typescript-json-schema`)
 - **Docs**: OpenAPI 3.0 (auto-generated from function YAML configs)

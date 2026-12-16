@@ -9,6 +9,24 @@ custom:
     noTimeout: true
     noPrependStageInUrl: true
 
+  # Each function is bundled into one file holding only the code it uses. esbuild does not check types:
+  # `npm run typecheck` does.
+  esbuild:
+    bundle: true
+    platform: node
+    target: node26
+    minify: true
+    # Class and function names survive minification: logs and errors rely on them.
+    keepNames: true
+    # Stack traces point to the TypeScript source (with NODE_OPTIONS=--enable-source-maps, see config/env).
+    sourcemap: linked
+    sourcesContent: false
+    # The AWS SDK is bundled too, so what runs in Lambda is the version that was tested, not the one that
+    # happens to be in the runtime. serverless-esbuild leaves it out unless `exclude` says otherwise.
+    exclude: []
+    watch:
+      pattern: ["src/**/*.ts"]
+
   # Resource names, defined once and used by the resource, the IAM policy and the environment.
   itemsTableName: ${self:service}-${self:provider.stage}-items
 
@@ -76,24 +94,12 @@ resources:
   - ${file(config/resources/dynamodb.yml)}
 
 # ─── Packaging ─────────────────────────────────────────────────────────────────
+# One package per function with its bundle and nothing else: no node_modules, no tests. A file that is read
+# at runtime instead of imported has to be listed here under `patterns`.
 package:
-  individually: false
-  patterns:
-    - "!node_modules/**/*.ts"
-    - "!node_modules/**/aws-sdk/**"
-    - "!.git/**"
-    - "!docs/postman/**"
-    - "!scripts/**"
-    # Tests live next to the source files; none of them is deployed.
-    - "!src/**/*.spec.*"
-    - "!src/**/*.integration-spec.*"
-    - "!src/shared/testing/**"
-    - "!local/**"
-    - "!.aws-emulator/**"
-    - "!docker-compose.yml"
-    - "!.test-build/**"
+  individually: true
 
 # ─── Plugins ───────────────────────────────────────────────────────────────────
 plugins:
-  - serverless-plugin-typescript
+  - serverless-esbuild
   - serverless-offline

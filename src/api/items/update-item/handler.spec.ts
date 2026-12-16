@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import {after, before, describe, it} from 'node:test';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
 import {Item, setItemStore} from '../../../shared/store';
 import {InMemoryItemStore} from '../../../shared/testing/in-memory-item.store';
@@ -14,8 +13,8 @@ describe('PUT /v1/items/{id}', () => {
   // The handler runs against the in-memory ItemStore; items.integration-spec.ts runs it against DynamoDB.
   const itemStore = new InMemoryItemStore();
 
-  before(() => setItemStore(itemStore));
-  after(() => setItemStore(undefined));
+  beforeAll(() => setItemStore(itemStore));
+  afterAll(() => setItemStore(undefined));
 
   it('updates only the fields in the body', async () => {
     const createdItem = await itemStore.create(validItem);
@@ -25,10 +24,10 @@ describe('PUT /v1/items/{id}', () => {
       buildApiEvent('PUT', `/v1/items/${createdItem.id}`, {pathParameters: {id: createdItem.id}, body: {price: 299}}),
     );
 
-    assert.equal(result.statusCode, 200);
-    assert.equal(body.data.price, 299);
-    assert.equal(body.data.name, createdItem.name);
-    assert.equal(body.data.id, createdItem.id);
+    expect(result.statusCode).toBe(200);
+    expect(body.data.price).toBe(299);
+    expect(body.data.name).toBe(createdItem.name);
+    expect(body.data.id).toBe(createdItem.id);
   });
 
   it('answers 409 for an invalid field', async () => {
@@ -39,8 +38,8 @@ describe('PUT /v1/items/{id}', () => {
       buildApiEvent('PUT', `/v1/items/${createdItem.id}`, {pathParameters: {id: createdItem.id}, body: {price: -5}}),
     );
 
-    assert.equal(result.statusCode, 409);
-    assert.match(body, /must be >= 0/);
+    expect(result.statusCode).toBe(409);
+    expect(body).toMatch(/must be >= 0/);
   });
 
   it('answers 404 for an unknown id', async () => {
@@ -49,6 +48,6 @@ describe('PUT /v1/items/{id}', () => {
       buildApiEvent('PUT', `/v1/items/${UNKNOWN_ITEM_ID}`, {pathParameters: {id: UNKNOWN_ITEM_ID}, body: {price: 1}}),
     );
 
-    assert.equal(result.statusCode, 404);
+    expect(result.statusCode).toBe(404);
   });
 });

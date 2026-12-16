@@ -23,6 +23,10 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      # esbuild and Vitest strip the types without checking them: this is the only step that does.
+      - name: Check types
+        run: npm run typecheck
+
       - name: Run unit tests
         run: npm test
 
@@ -40,3 +44,9 @@ jobs:
         run: |
           npx serverless print --stage dev > /dev/null
           npx serverless print --stage local > /dev/null
+
+      # Packages every function and loads its handler in the Lambda Node.js image: catches what
+      # serverless-offline accepts but Lambda refuses at cold start.
+      - name: Load every handler in the Lambda runtime image
+        run: npm run verify:lambda
+        timeout-minutes: 10
