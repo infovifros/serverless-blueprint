@@ -6,6 +6,7 @@ SERVICE_NAME: ${self:service}
 SERVICE_STAGE: ${self:provider.stage}
 
 # Stack traces in CloudWatch show the TypeScript file and line instead of a position in the bundle.
+# Remove it in a service with mongoose: it makes the first query of each container slow (see CLAUDE.md, "Bundling").
 NODE_OPTIONS: "--enable-source-maps"
 
 # Warm-lambda scheduler — keep functions warm every 5 minutes
