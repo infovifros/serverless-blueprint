@@ -242,7 +242,8 @@ Or follow the manual steps in `.claude/commands/new-endpoint.md`.
 - **Keep `concurrency`, `zipConcurrency` and `skipRebuild`**: without them, packaging a service with many functions runs a CI
   machine out of memory, and the deploy with it.
 - **Stack traces show the TypeScript source** through the source maps and `NODE_OPTIONS=--enable-source-maps` in
-  `config/env/`. Set it in every deployed stage.
+  `config/env/`. **Leave it out in a service with mongoose**, which reads a stack on every query: the first query of each
+  container then parses the whole source map (from 0.2 s to 1.9 s, and twice the memory, in a real service).
 
 ---
 

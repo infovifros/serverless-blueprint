@@ -285,16 +285,22 @@ npm install -D serverless-esbuild esbuild
    `grep -rnE "readFile|__dirname|require\\(" --include=*.ts src`.
 3. In `tsconfig.json` set `isolatedModules` and `noEmit`, and fix what `npx tsc --noEmit` reports. Add the `typecheck` script
    and run it in CI: esbuild does not check types.
-4. Decorators that need `emitDecoratorMetadata` (typegoose, TypeORM, NestJS) are **not supported by esbuild**. Such a
-   service stays on its current plugin.
+4. Decorators that need `emitDecoratorMetadata` (typegoose, TypeORM, NestJS) are **not supported by esbuild**. With
+   typegoose it works when every `@prop` declares its `type`; add a test for that. Otherwise the service stays on its
+   current plugin.
 5. Copy the `overrides` for `archiver-utils`, `bestzip` and `readdir-glob`.
 6. Keep `concurrency`, `zipConcurrency` and `skipRebuild`. In a service with 82 functions, packaging took 9.1 GB without
    them and 3.1 GB with them. A CI machine that runs out of memory does not say so: the job ends with "The runner has
    received a shutdown signal", and the deploy would end the same way.
 7. Files that are read at runtime and still need a pattern: the WASM of a generated Prisma client. List the generated
    folder, never `@prisma/client` as `external` (it ships about 160 MB).
+8. Set `NODE_OPTIONS=--enable-source-maps` only if no library reads a stack in normal requests. **mongoose does, on every
+   query**: the first one of each container parses the whole source map. In a real service it went from 0.2 s to 1.9 s and
+   memory from 181 to 342 MB. Look for others with `grep -rn "new Error().stack" node_modules/<library>/lib`.
 
 **Check:** the CloudFormation template only changes in the artifact keys and `NODE_OPTIONS`; step 9 loads every function.
+After the first deploy, compare the duration and memory of real requests in the `REPORT` log lines with those from before:
+comparing answers does not show that a service got slower.
 
 ## 9. Verify on the real Lambda runtime (no deploy)
 
